@@ -1,6 +1,7 @@
 import { test, expect } from '#fixtures/index.js'
 import { backendHeaders, backendUrls } from '#utils/env.js'
-import { currentYear, objectId } from '#utils/pom-submissions.js'
+import { Mongo } from '#utils/mongo.js'
+import { currentYear, objectId, viaGateway } from '#utils/pom-submissions.js'
 
 // Unique scheme and member per call: a second submission for the same member
 // and quarter is rejected, so tests never share them.
@@ -48,7 +49,74 @@ async function postSubmission(request, accessToken, submission) {
   return { response, responseText }
 }
 
+// The submission and its outbox event are saved in one transaction, so the
+// event exists as soon as the 201 is returned, not yet sent. The relay polls
+// every 5 seconds, so this reads straight after the response, then waits for
+// the relay to send it.
+async function expectOutboxEventCreatedThenSent({
+  schemeOrgId,
+  compliancePeriodYear
+}) {
+  // A run from a laptop uses CDP_API_KEY (the gateway) and cannot reach the
+  // database, so the check is for runs inside CDP only.
+  if (viaGateway || !Mongo.isConfigured) {
+    test.info().annotations.push({
+      type: 'skipped',
+      description:
+        'Outbox check runs only inside CDP (no CDP_API_KEY, MONGO_URI set)'
+    })
+    return
+  }
+
+  const [outboxEvent, ...otherEvents] =
+    await Mongo.findOutboxEvents(schemeOrgId)
+  expect(otherEvents).toHaveLength(0)
+  expect(outboxEvent).toMatchObject({
+    eventType: 'PomSubmissionCreated',
+    compliancePeriodYear,
+    sent: false
+  })
+  expect(outboxEvent.sentAtUtc).toBeUndefined()
+
+  await expect
+    .poll(
+      async () => {
+        const [event] = await Mongo.findOutboxEvents(schemeOrgId)
+        return event.sent
+      },
+      { timeout: 30 * 1000, intervals: [1000] }
+    )
+    .toBe(true)
+  const [sentEvent] = await Mongo.findOutboxEvents(schemeOrgId)
+  expect(sentEvent).toMatchObject({
+    _id: expect.stringMatching(/^[0-9a-f-]{36}$/),
+    eventType: 'PomSubmissionCreated',
+    schemaVersion: 1,
+    subjectId: `${schemeOrgId}:${compliancePeriodYear}`,
+    partitionKey: schemeOrgId,
+    occurredAtUtc: expect.any(Date),
+    actorId: expect.any(String),
+    correlationId: expect.any(String),
+    sent: true,
+    compliancePeriodYear,
+    sentAtUtc: expect.any(Date),
+    expiresAtUtc: expect.any(Date)
+  })
+  expect(sentEvent.schemeOrgId.toString()).toBe(schemeOrgId)
+  expect(Number(sentEvent.version)).toBeGreaterThan(0)
+  expect(sentEvent.sentAtUtc.getTime()).toBeGreaterThanOrEqual(
+    sentEvent.occurredAtUtc.getTime()
+  )
+  expect(sentEvent.expiresAtUtc.getTime()).toBeGreaterThan(
+    sentEvent.sentAtUtc.getTime()
+  )
+}
+
 test.describe('POST /pom-submissions', () => {
+  test.afterAll(async () => {
+    await Mongo.close()
+  })
+
   test(
     'Should create a first submission for a scheme member and quarter',
     { tag: ['@smoke', '@api'] },
@@ -91,6 +159,8 @@ test.describe('POST /pom-submissions', () => {
           }
         ]
       })
+
+      await expectOutboxEventCreatedThenSent(submission)
     }
   )
 
