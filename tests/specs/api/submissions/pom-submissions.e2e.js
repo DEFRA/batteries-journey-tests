@@ -119,7 +119,7 @@ test.describe('POST /pom-submissions', () => {
 
   test(
     'Should create a first submission for a scheme member and quarter',
-    { tag: ['@smoke', '@api'] },
+    { tag: ['@smoke', '@api', '@outbox'] },
     async ({ request, accessToken }) => {
       const submission = validSubmission()
       const { response, responseText } = await postSubmission(
