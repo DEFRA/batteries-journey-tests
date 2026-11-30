@@ -57,6 +57,40 @@ export const Mongo = {
       .toArray()
   },
 
+  // What is in the outbox, read from the primary, for a failure message when
+  // the expected row cannot be found.
+  async describeOutbox(schemeOrgId) {
+    const db = await getDb()
+    const outbox = db.collection(OUTBOX_COLLECTION, {
+      readPreference: 'primary'
+    })
+    const [latest] = await outbox
+      .find()
+      .sort({ occurredAtUtc: -1 })
+      .limit(1)
+      .toArray()
+    return {
+      database: MONGO_DATABASE,
+      collections: (await db.listCollections({}, { nameOnly: true }).toArray())
+        .map((collection) => collection.name)
+        .sort(),
+      outboxRows: await outbox.countDocuments({}),
+      forSchemeAsObjectId: await outbox.countDocuments({
+        schemeOrgId: new ObjectId(schemeOrgId)
+      }),
+      forSchemeAsString: await outbox.countDocuments({ schemeOrgId }),
+      forSubjectId: await outbox.countDocuments({
+        subjectId: { $regex: `^${schemeOrgId}:` }
+      }),
+      newestRow: latest && {
+        _id: latest._id,
+        eventType: latest.eventType,
+        occurredAtUtc: latest.occurredAtUtc,
+        schemeOrgIdType: latest.schemeOrgId?.constructor?.name
+      }
+    }
+  },
+
   async close() {
     if (client) {
       await client.close()
