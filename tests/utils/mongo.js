@@ -10,12 +10,35 @@ const OUTBOX_COLLECTION = 'outbox'
 
 let client
 
+// What the driver saw for each server, so a failed connection says which host
+// was unreachable and why instead of only "server selection timed out".
+function describeServers(error) {
+  const servers = error.reason?.servers
+  if (!servers) return error.message
+  return [...servers.values()]
+    .map(
+      (server) =>
+        `${server.address}: ${server.type}${server.error ? ` (${server.error.message})` : ''}`
+    )
+    .join('; ')
+}
+
 async function getDb() {
   if (!client) {
-    // The platform URI asks for secondaryPreferred. The outbox check reads a
-    // row written moments ago, so it must read from the primary.
-    client = new MongoClient(MONGO_URI, { readPreference: 'primary' })
-    await client.connect()
+    // Uses the read preference in the platform URI, as the other CDP test
+    // suites do.
+    const created = new MongoClient(MONGO_URI, {
+      serverSelectionTimeoutMS: 15000
+    })
+    try {
+      await created.connect()
+    } catch (error) {
+      await created.close()
+      throw new Error(`Cannot connect to Mongo: ${describeServers(error)}`, {
+        cause: error
+      })
+    }
+    client = created
   }
   return client.db(MONGO_DATABASE)
 }

@@ -68,8 +68,19 @@ async function expectOutboxEventCreatedThenSent({
     return
   }
 
-  const [outboxEvent, ...otherEvents] =
-    await Mongo.findOutboxEvents(schemeOrgId)
+  // A secondary can lag a moment behind the write, so wait for the row to be
+  // visible. It is still unsent: the relay only polls every 5 seconds.
+  let events = []
+  await expect
+    .poll(
+      async () => {
+        events = await Mongo.findOutboxEvents(schemeOrgId)
+        return events.length
+      },
+      { timeout: 10 * 1000, intervals: [250] }
+    )
+    .toBeGreaterThan(0)
+  const [outboxEvent, ...otherEvents] = events
   expect(otherEvents).toHaveLength(0)
   expect(outboxEvent).toMatchObject({
     eventType: 'PomSubmissionCreated',
