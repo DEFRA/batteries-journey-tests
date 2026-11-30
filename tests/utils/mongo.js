@@ -57,36 +57,46 @@ export const Mongo = {
       .toArray()
   },
 
-  // What is in the outbox, read from the primary, for a failure message when
-  // the expected row cannot be found.
+  // What the outbox looks like from this connection and from the primary, for
+  // a failure message when the expected row cannot be found. The primary reads
+  // are tried separately, since the primary may not be reachable from here.
   async describeOutbox(schemeOrgId) {
     const db = await getDb()
-    const outbox = db.collection(OUTBOX_COLLECTION, {
+    const query = { schemeOrgId: new ObjectId(schemeOrgId) }
+    const attempt = async (read) => {
+      try {
+        return await read()
+      } catch (error) {
+        return `failed: ${error.message}`
+      }
+    }
+    const hello = await attempt(async () => {
+      const { me, setName, isWritablePrimary, secondary, primary, hosts } =
+        await db.command({ hello: 1 })
+      return { me, setName, isWritablePrimary, secondary, primary, hosts }
+    })
+    const here = db.collection(OUTBOX_COLLECTION)
+    const primary = db.collection(OUTBOX_COLLECTION, {
       readPreference: 'primary'
     })
-    const [latest] = await outbox
-      .find()
-      .sort({ occurredAtUtc: -1 })
-      .limit(1)
-      .toArray()
     return {
       database: MONGO_DATABASE,
-      collections: (await db.listCollections({}, { nameOnly: true }).toArray())
-        .map((collection) => collection.name)
-        .sort(),
-      outboxRows: await outbox.countDocuments({}),
-      forSchemeAsObjectId: await outbox.countDocuments({
-        schemeOrgId: new ObjectId(schemeOrgId)
-      }),
-      forSchemeAsString: await outbox.countDocuments({ schemeOrgId }),
-      forSubjectId: await outbox.countDocuments({
-        subjectId: { $regex: `^${schemeOrgId}:` }
-      }),
-      newestRow: latest && {
-        _id: latest._id,
-        eventType: latest.eventType,
-        occurredAtUtc: latest.occurredAtUtc,
-        schemeOrgIdType: latest.schemeOrgId?.constructor?.name
+      connectedTo: hello,
+      collections: await attempt(async () =>
+        (await db.listCollections({}, { nameOnly: true }).toArray())
+          .map((collection) => collection.name)
+          .sort()
+      ),
+      thisConnection: {
+        outboxRows: await attempt(() => here.countDocuments({})),
+        forScheme: await attempt(() => here.countDocuments(query))
+      },
+      primary: {
+        outboxRows: await attempt(() => primary.countDocuments({})),
+        forScheme: await attempt(() => primary.countDocuments(query)),
+        forSchemeAsString: await attempt(() =>
+          primary.countDocuments({ schemeOrgId })
+        )
       }
     }
   },
