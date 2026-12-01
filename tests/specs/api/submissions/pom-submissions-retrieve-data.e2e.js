@@ -28,18 +28,32 @@ const list = (request, accessToken, params, headers) =>
   })
 
 // Posts one submission per { year, quarter } for a scheme and member, and
-// returns the created submissions in the order given.
-const seed = (request, accessToken, schemeOrgId, memberOrgId, periods) =>
-  Promise.all(
-    periods.map(({ year, quarter }) =>
-      create(
+// returns the created submissions in the order given. The posts go one at a
+// time with a short pause between them: the backend answers 500 when several
+// creates for one scheme arrive together.
+const seedPause = 300
+
+const seed = async (
+  request,
+  accessToken,
+  schemeOrgId,
+  memberOrgId,
+  periods
+) => {
+  const created = []
+  for (const { year, quarter } of periods) {
+    created.push(
+      await create(
         request,
         accessToken,
         { schemeOrgId, memberOrgId },
         { year, quarter }
       )
     )
-  )
+    await new Promise((resolve) => setTimeout(resolve, seedPause))
+  }
+  return created
+}
 
 // Mongo stores timestamps to the millisecond, so a created submission differs
 // from a stored one in the sub-millisecond digits. Compare without them; their
