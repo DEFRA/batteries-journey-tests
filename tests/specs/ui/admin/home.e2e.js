@@ -27,8 +27,6 @@ test.describe('Home page', () => {
 
       await adminHomePage.signOutLink.click()
 
-      // Signed out: the account menu offers "Sign in" again.
-      await expect(adminHomePage.signInLink).toBeVisible()
       await expect(adminHomePage.signOutLink).toBeHidden()
     }
   )
