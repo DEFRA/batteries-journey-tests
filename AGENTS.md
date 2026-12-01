@@ -158,7 +158,9 @@ env vars and Docker set-up: [README.md](README.md).
 - **2-hour hard timeout** on Portal runs. `globalTimeout` stops the run at 1h55
   so the report is still published. Keep the suite well inside this.
 - **`PROFILE`** (set on the Portal) maps to Playwright `grep`: it filters tests
-  by title or `@tag`. A profile matching no tests fails the run on purpose.
+  by title or `@tag`. A profile ending in `.js` instead runs only that spec file
+  (`entrypoint.sh` passes it as a file filter). A profile matching no tests fails
+  the run on purpose.
 - **Report**: Playwright HTML, `playwright-report/index.html`, uploaded by
   `bin/publish-tests.sh` (`DIRECTORY` points at `playwright-report`). If the
   report location changes, update that script.

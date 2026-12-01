@@ -68,5 +68,10 @@ export default defineConfig({
   },
 
   // PROFILE (set on the CDP Portal) filters tests by title or @tag, e.g. @smoke.
-  grep: process.env.PROFILE ? new RegExp(process.env.PROFILE) : undefined
+  // A PROFILE ending in .js names a spec file instead; entrypoint.sh passes it
+  // to Playwright as a file filter, so it must not also be used as a grep.
+  grep:
+    process.env.PROFILE && !process.env.PROFILE.endsWith('.js')
+      ? new RegExp(process.env.PROFILE)
+      : undefined
 })
