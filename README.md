@@ -123,11 +123,13 @@ npm run lint && npm run format:check
 | `ENVIRONMENT`               | `dev`                                     | CDP environment for `e2e` mode                                                |
 | `BROWSER`                   | `chromium`                                | `chromium`, `firefox` or `webkit`                                             |
 | `HEADED`                    | `false` (`true` in `test:local`)          | Show the browser                                                              |
-| `PROFILE`                   | —                                         | Filter tests by title or `@tag` (regex), e.g. `@smoke`                        |
+| `PROFILE`                   | —                                         | Filter by title or `@tag` (regex), or run one spec file if it ends in `.js`   |
 | `REGISTRATION_FRONTEND_URL` | `http://localhost:3000`                   | Registration frontend (ignored in `e2e` mode)                                 |
 | `SUBMISSIONS_FRONTEND_URL`  | `http://localhost:3001`                   | Submissions frontend (ignored in `e2e` mode)                                  |
 | `OBLIGATIONS_FRONTEND_URL`  | `http://localhost:3002`                   | Obligations frontend (ignored in `e2e` mode)                                  |
 | `ADMIN_FRONTEND_URL`        | `http://localhost:3003`                   | Admin panel frontend (ignored in `e2e` mode; not in the Compose stack)        |
+| `ADMIN_TEST_USERNAME`       | —                                         | Entra ID test account for the admin sign-in test (skips if unset)             |
+| `ADMIN_TEST_PASSWORD`       | —                                         | Password for that account; never commit it                                    |
 | `CDP_API_KEY`               | —                                         | `e2e` mode from a laptop: Developer API key, routes API tests via the gateway |
 | `SUBMISSIONS_BACKEND_URL`   | `http://localhost:8085`                   | Submissions backend for API tests (ignored in `e2e` mode)                     |
 | `DEFRA_ID_STUB_URL`         | `http://localhost:3200`                   | Defra ID stub that issues API test tokens (ignored in `e2e` mode)             |
@@ -220,7 +222,9 @@ pass/fail and a link to the report.
 - Runs are killed after **2 hours**; the suite stops itself at 1h55 so the
   report is still published.
 - `PROFILE` is passed straight to Playwright as a `grep` filter (title or
-  `@tag`).
+  `@tag`). A value ending in `.js` is a spec file name instead and runs only
+  that file, for example `PROFILE=pom-submissions-retrieve-data.e2e.js`. The
+  Portal does not accept spaces in a profile, so use `.` for a space in a title.
 
 To build and run the image yourself (against the Compose stack):
 

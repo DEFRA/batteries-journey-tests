@@ -2,7 +2,9 @@
 
 # Entry point for CDP Portal runs.
 #   ENVIRONMENT  — CDP environment to test (dev, test, perf-test, ...)
-#   PROFILE      — optional; filters tests by title or @tag (Playwright grep)
+#   PROFILE      — optional; filters tests by title or @tag (Playwright grep).
+#                  A value ending in .js runs only that spec file instead,
+#                  e.g. pom-submissions-retrieve-data.e2e.js
 #   BROWSER      — optional; chromium (default), firefox or webkit
 # RUN_MODE defaults to e2e (deployed services); override it to run the image
 # against a local Compose stack.
@@ -12,7 +14,10 @@ echo "environment: $ENVIRONMENT profile: ${PROFILE:-<all>} browser: ${BROWSER:-c
 
 export RUN_MODE="${RUN_MODE:-e2e}"
 
-npx playwright test
+case "$PROFILE" in
+  *.js) npx playwright test "$PROFILE" ;;
+  *) npx playwright test ;;
+esac
 test_exit_code=$?
 
 ./bin/publish-tests.sh
