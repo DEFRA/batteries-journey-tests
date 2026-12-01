@@ -127,6 +127,7 @@ npm run lint && npm run format:check
 | `REGISTRATION_FRONTEND_URL` | `http://localhost:3000`                   | Registration frontend (ignored in `e2e` mode)                                 |
 | `SUBMISSIONS_FRONTEND_URL`  | `http://localhost:3001`                   | Submissions frontend (ignored in `e2e` mode)                                  |
 | `OBLIGATIONS_FRONTEND_URL`  | `http://localhost:3002`                   | Obligations frontend (ignored in `e2e` mode)                                  |
+| `ADMIN_FRONTEND_URL`        | `http://localhost:3003`                   | Admin panel frontend (ignored in `e2e` mode; not in the Compose stack)        |
 | `CDP_API_KEY`               | —                                         | `e2e` mode from a laptop: Developer API key, routes API tests via the gateway |
 | `SUBMISSIONS_BACKEND_URL`   | `http://localhost:8085`                   | Submissions backend for API tests (ignored in `e2e` mode)                     |
 | `DEFRA_ID_STUB_URL`         | `http://localhost:3200`                   | Defra ID stub that issues API test tokens (ignored in `e2e` mode)             |
@@ -143,7 +144,7 @@ npm run lint && npm run format:check
 tests/
   specs/      # test files (*.e2e.js)
     ui/       # browser tests, one subfolder per frontend:
-              #   registration/, submissions/, obligations/
+              #   registration/, submissions/, obligations/, admin/
     api/      # API tests calling a backend directly, e.g. submissions/
   pages/      # Page Objects (*.page.js)
   flows/      # business workflows spanning several pages

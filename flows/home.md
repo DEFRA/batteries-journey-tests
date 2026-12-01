@@ -42,6 +42,11 @@ are not covered.
   "Home | waste-batteries-submit-frontend" [IMPLEMENTED] — E2E: `tests/specs/ui/submissions/home.e2e.js` (`@smoke`)
 - **Obligations** `GET /` on `waste-batteries-obligations-fe` — title
   "Home | waste-batteries-obligations-fe" [IMPLEMENTED] — E2E: `tests/specs/ui/obligations/home.e2e.js` (`@smoke`)
+- **Admin panel** `GET /` on `waste-batteries-admin-panel-fe` — title
+  "Home | waste-batteries-admin-panel-fe"; heading "Home" [IMPLEMENTED] — E2E: `tests/specs/ui/admin/home.e2e.js` (`@smoke`).
+  Public page (signed in or out). Signs in with Entra ID, not Defra ID, and is
+  not in the Compose stack, so the spec is skipped in `RUN_MODE=github`. Last
+  checked against waste-batteries-admin-panel-fe@497e29d on 2026-11-30
 
 ## Notes
 

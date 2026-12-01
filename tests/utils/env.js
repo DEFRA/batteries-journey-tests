@@ -33,13 +33,15 @@ const cdpUrl = (service) =>
 const localUrls = {
   registration: 'http://localhost:3000',
   submissions: 'http://localhost:3001',
-  obligations: 'http://localhost:3002'
+  obligations: 'http://localhost:3002',
+  admin: 'http://localhost:3003'
 }
 
 const e2eUrls = {
   registration: cdpUrl('waste-batteries-reg-frontend'),
   submissions: cdpUrl('waste-batteries-submit-frontend'),
-  obligations: cdpUrl('waste-batteries-obligations-fe')
+  obligations: cdpUrl('waste-batteries-obligations-fe'),
+  admin: cdpUrl('waste-batteries-admin-panel-fe')
 }
 
 // In e2e mode the CDP Portal injects BASE_URL pointing at the portal gateway,
@@ -50,7 +52,8 @@ const pick = (name, envVar) =>
 export const frontendUrls = {
   registration: pick('registration', 'REGISTRATION_FRONTEND_URL'),
   submissions: pick('submissions', 'SUBMISSIONS_FRONTEND_URL'),
-  obligations: pick('obligations', 'OBLIGATIONS_FRONTEND_URL')
+  obligations: pick('obligations', 'OBLIGATIONS_FRONTEND_URL'),
+  admin: pick('admin', 'ADMIN_FRONTEND_URL')
 }
 
 // CDP runs tests behind an egress proxy and sets HTTP_PROXY.

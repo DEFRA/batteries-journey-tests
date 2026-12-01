@@ -18,6 +18,9 @@ const test = base.extend({
   obligationsHomePage: async ({ page }, use) => {
     await use(new HomePage(page, frontendUrls.obligations))
   },
+  adminHomePage: async ({ page }, use) => {
+    await use(new HomePage(page, frontendUrls.admin))
+  },
   // Defra ID bearer token for API tests, minted per test from the stub.
   accessToken: async ({ request }, use) => {
     await use(await getAccessToken(request))
