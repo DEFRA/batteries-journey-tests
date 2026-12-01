@@ -128,6 +128,8 @@ npm run lint && npm run format:check
 | `SUBMISSIONS_FRONTEND_URL`  | `http://localhost:3001`                   | Submissions frontend (ignored in `e2e` mode)                                  |
 | `OBLIGATIONS_FRONTEND_URL`  | `http://localhost:3002`                   | Obligations frontend (ignored in `e2e` mode)                                  |
 | `ADMIN_FRONTEND_URL`        | `http://localhost:3003`                   | Admin panel frontend (ignored in `e2e` mode; not in the Compose stack)        |
+| `ADMIN_TEST_USERNAME`       | —                                         | Entra ID test account for the admin sign-in test (skips if unset)             |
+| `ADMIN_TEST_PASSWORD`       | —                                         | Password for that account; never commit it                                    |
 | `CDP_API_KEY`               | —                                         | `e2e` mode from a laptop: Developer API key, routes API tests via the gateway |
 | `SUBMISSIONS_BACKEND_URL`   | `http://localhost:8085`                   | Submissions backend for API tests (ignored in `e2e` mode)                     |
 | `DEFRA_ID_STUB_URL`         | `http://localhost:3200`                   | Defra ID stub that issues API test tokens (ignored in `e2e` mode)             |

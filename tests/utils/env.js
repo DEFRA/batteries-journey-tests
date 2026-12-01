@@ -92,3 +92,11 @@ export const defraId = {
   clientSecret: process.env.DEFRA_ID_CLIENT_SECRET ?? 'test_value',
   user: process.env.DEFRA_ID_USER ?? 'batteries-journey-autotests@example.com'
 }
+
+// Entra ID test account for the admin panel sign-in journey. Set both in the
+// environment (or the CDP Portal secrets); they are never kept in the repo.
+// Without them the sign-in test skips itself.
+export const adminCredentials = {
+  username: process.env.ADMIN_TEST_USERNAME,
+  password: process.env.ADMIN_TEST_PASSWORD
+}
