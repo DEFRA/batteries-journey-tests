@@ -5,6 +5,7 @@ import {
   authHeaders,
   base,
   create,
+  createInOrder,
   getById,
   list,
   objectId,
@@ -458,15 +459,11 @@ test.describe('POST /pom-submissions/upsert-batch: amending', () => {
     async ({ request, accessToken }) => {
       const schemeOrgId = objectId()
       const [amended, other, another] = membersOf(3)
-      const created = await Promise.all([
-        create(request, accessToken, { schemeOrgId, memberOrgId: amended }),
-        create(request, accessToken, { schemeOrgId, memberOrgId: other }),
-        create(request, accessToken, {
-          schemeOrgId,
-          memberOrgId: amended,
-          quarter: 'Q2'
-        }),
-        create(request, accessToken, { schemeOrgId, memberOrgId: another })
+      const created = await createInOrder(request, accessToken, [
+        { schemeOrgId, memberOrgId: amended },
+        { schemeOrgId, memberOrgId: other },
+        { schemeOrgId, memberOrgId: amended, quarter: 'Q2' },
+        { schemeOrgId, memberOrgId: another }
       ])
 
       await upserted(request, accessToken, [itemFor(schemeOrgId, amended)])
@@ -748,9 +745,9 @@ test.describe('POST /pom-submissions/upsert-batch: all or nothing', () => {
     async ({ request, accessToken }) => {
       const schemeOrgId = objectId()
       const [a, b, c] = membersOf(3)
-      const created = await Promise.all([
-        create(request, accessToken, { schemeOrgId, memberOrgId: a }),
-        create(request, accessToken, { schemeOrgId, memberOrgId: b })
+      const created = await createInOrder(request, accessToken, [
+        { schemeOrgId, memberOrgId: a },
+        { schemeOrgId, memberOrgId: b }
       ])
 
       const response = await upsert(request, accessToken, [
@@ -872,10 +869,10 @@ test.describe('POST /pom-submissions/upsert-batch: concurrency', () => {
     async ({ request, accessToken }) => {
       const schemeOrgId = objectId()
       const members = membersOf(3)
-      await Promise.all(
-        members.map((memberOrgId) =>
-          create(request, accessToken, { schemeOrgId, memberOrgId })
-        )
+      await createInOrder(
+        request,
+        accessToken,
+        members.map((memberOrgId) => ({ schemeOrgId, memberOrgId }))
       )
       const batch = members.map((member) => itemFor(schemeOrgId, member))
 

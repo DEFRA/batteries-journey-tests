@@ -112,6 +112,18 @@ export async function create(request, accessToken, key, overrides = {}) {
   return response.json()
 }
 
+// Creates the given keys one at a time, with a short pause, and returns the
+// created submissions in order. The backend answers 500 when several creates
+// for one scheme arrive together, so test set-up must not send them in parallel.
+export async function createInOrder(request, accessToken, keys, pauseMs = 300) {
+  const created = []
+  for (const key of keys) {
+    created.push(await create(request, accessToken, key))
+    await new Promise((resolve) => setTimeout(resolve, pauseMs))
+  }
+  return created
+}
+
 // PATCH /pom-submissions replaces the current submission for the key. Returns
 // the response so a test can assert on a refusal as well as on a success.
 export const patch = (request, accessToken, data) =>
