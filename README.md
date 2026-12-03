@@ -9,6 +9,7 @@ Working on this repo with an AI agent? Start at [AGENTS.md](AGENTS.md).
 
 - [Prerequisites](#prerequisites)
 - [Setup](#setup)
+- [Running the services locally](#running-the-services-locally)
 - [Running the tests](#running-the-tests)
   - [Against services already running on localhost](#against-services-already-running-on-localhost)
   - [Against the Docker Compose stack](#against-the-docker-compose-stack)
@@ -36,6 +37,7 @@ Working on this repo with an AI agent? Start at [AGENTS.md](AGENTS.md).
   ../waste-batteries-reg-frontend      ../waste-batteries-reg-backend
   ../waste-batteries-submit-frontend   ../waste-batteries-submit-backend
   ../waste-batteries-obligations-fe    ../waste-batteries-obligations-be
+  ../waste-batteries-admin-panel-fe
   ```
 
 Previously published images of every service are on
@@ -49,19 +51,102 @@ npm install
 npx playwright install chromium   # add firefox / webkit to test those browsers
 ```
 
+## Running the services locally
+
+[`compose.dev.yml`](compose.dev.yml) is the shared development stack (project
+`batteries-dev`). It starts one MongoDB, one Redis, one floci and one Defra ID
+stub. App containers are separate profiles. Leave a service out of the `up`
+when you are debugging it: the IDE and the containers use the same host port.
+
+Do not run this at the same time as [`compose.yml`](compose.yml) or a service
+repo's own `compose.yml`. Those publish the same infrastructure ports, and
+each repo's backend container is always on host port 8085 for its own CI.
+
+When the services run together, each one uses these ports. `npm run dev` and `dotnet run` bind the port for that service.
+
+| Service      | UI   | API  |
+| ------------ | ---- | ---- |
+| Registration | 3000 | 8085 |
+| Submissions  | 3001 | 8086 |
+| Obligations  | 3002 | 8087 |
+| Admin panel  | 3003 | n/a  |
+
+The Compose profile for each of those ports:
+
+| Service              | URL                      | Profile           |
+| -------------------- | ------------------------ | ----------------- |
+| Registration UI      | http://localhost:3000    | `reg-fe`          |
+| Submissions UI       | http://localhost:3001    | `submit-fe`       |
+| Obligations UI       | http://localhost:3002    | `obligations-fe`  |
+| Admin UI             | http://localhost:3003    | `admin-fe`        |
+| Registration API     | http://localhost:8085    | `reg-be`          |
+| Submissions API      | http://localhost:8086    | `submit-be`       |
+| Obligations API      | http://localhost:8087    | `obligations-be`  |
+
+`npm run dev` / `dotnet run` bind those ports. Swagger is `/swagger` on each
+API. Obligations calls submissions at `http://localhost:8086`. Admin signs in
+against the Entra stub on http://localhost:3210, which the infra profile
+starts. Sessions in `npm run dev` stay in memory. A containerised UI uses the
+shared Redis.
+
+From this repo:
+
+```bash
+npm run dev:infra          # databases, floci, Defra ID, Entra stub
+npm run dev:down
+```
+
+Add a profile for each app you want in Docker instead of the IDE. The first
+build of a backend image runs that image's tests, so it is slow.
+
+```bash
+# Submissions UI in the IDE, its API in Docker
+docker compose -f compose.dev.yml --profile infra --profile submit-be up --build --wait
+cd ../waste-batteries-submit-frontend && npm run dev
+
+# Submissions UI and API both in the IDE. One database, not two.
+npm run dev:infra
+
+# Submissions UI, submissions API and obligations API all in the IDE.
+# Creating a POM submission publishes to floci. The queue
+# waste_batteries_obligations_pom_submission_evts_queue receives it.
+# Obligations does not consume that queue yet; it can already call submissions.
+npm run dev:infra
+
+# Every UI and API in Docker
+docker compose -f compose.dev.yml \
+  --profile infra \
+  --profile reg-be --profile submit-be --profile obligations-be \
+  --profile reg-fe --profile submit-fe --profile obligations-fe \
+  --profile admin-fe \
+  up --build --wait
+```
+
+Cookies set for `localhost` are shared across these ports. Sign in to one UI
+at a time, or the session cookie from another UI is sent as well.
+
+API journey tests against this stack need the submissions port:
+
+```bash
+SUBMISSIONS_BACKEND_URL=http://localhost:8086 npm run test:local
+```
+
+`npm run test:github` keeps using [`compose.yml`](compose.yml), which publishes
+the submissions API on 8085.
+
 ## Running the tests
 
 Three run modes, chosen with `RUN_MODE` (the npm scripts set it for you).
 
 ### Against services already running on localhost
 
-Fastest loop for writing a test. Start the frontends (and the backends they
-call) with their own run scripts, e.g. for registration:
+Fastest loop for writing a test. Start the shared stack, then the frontend
+(and the backend it calls) from the IDE. For registration:
 
 ```bash
-cd ../waste-batteries-reg-frontend
-docker compose up -d --wait cdp-defra-id-stub redis   # Defra ID stub + Redis
-npm run dev                                            # http://localhost:3000
+npm run dev:infra                                      # from this repo
+cd ../waste-batteries-reg-frontend && npm run dev      # http://localhost:3000
+cd ../waste-batteries-reg-backend                      # dotnet run, http://localhost:8085
 ```
 
 Then:
@@ -156,7 +241,7 @@ docker/
   scripts/    # floci and mongodb init scripts
 bin/publish-tests.sh   # uploads the report on the CDP Portal
 playwright.config.js
-compose.yml, compose.build.yml
+compose.yml, compose.build.yml, compose.dev.yml
 action.yml             # composite action for running this suite from other repos
 ```
 
