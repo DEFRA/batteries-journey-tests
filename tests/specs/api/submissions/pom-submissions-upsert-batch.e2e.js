@@ -44,7 +44,7 @@ const itemFor = (schemeOrgId, memberOrgId, overrides = {}) =>
 
 // A batch is for one scheme and one compliance year (currentYear), with
 // different members and quarters.
-const quarters = ['Q1', 'Q2', 'Q3', 'Q4']
+const quarters = ['Quarter 1', 'Quarter 2', 'Quarter 3', 'Quarter 4']
 
 const membersOf = (count) => Array.from({ length: count }, () => objectId())
 
@@ -94,9 +94,9 @@ test.describe('POST /pom-submissions/upsert-batch: creating', () => {
       const [m0, m1, m2] = membersOf(3)
 
       const results = await upserted(request, accessToken, [
-        itemFor(schemeOrgId, m0, { year: currentYear, quarter: 'Q1' }),
-        itemFor(schemeOrgId, m1, { year: currentYear, quarter: 'Q2' }),
-        itemFor(schemeOrgId, m2, { year: currentYear, quarter: 'Q4' })
+        itemFor(schemeOrgId, m0, { year: currentYear, quarter: 'Quarter 1' }),
+        itemFor(schemeOrgId, m1, { year: currentYear, quarter: 'Quarter 2' }),
+        itemFor(schemeOrgId, m2, { year: currentYear, quarter: 'Quarter 4' })
       ])
 
       expect(results).toHaveLength(3)
@@ -107,7 +107,7 @@ test.describe('POST /pom-submissions/upsert-batch: creating', () => {
           schemeOrgId,
           memberOrgId: m0,
           compliancePeriodYear: currentYear,
-          compliancePeriodQuarter: 'Q1',
+          compliancePeriodQuarter: 'Quarter 1',
           action: 'Created'
         },
         {
@@ -116,7 +116,7 @@ test.describe('POST /pom-submissions/upsert-batch: creating', () => {
           schemeOrgId,
           memberOrgId: m1,
           compliancePeriodYear: currentYear,
-          compliancePeriodQuarter: 'Q2',
+          compliancePeriodQuarter: 'Quarter 2',
           action: 'Created'
         },
         {
@@ -125,7 +125,7 @@ test.describe('POST /pom-submissions/upsert-batch: creating', () => {
           schemeOrgId,
           memberOrgId: m2,
           compliancePeriodYear: currentYear,
-          compliancePeriodQuarter: 'Q4',
+          compliancePeriodQuarter: 'Quarter 4',
           action: 'Created'
         }
       ])
@@ -180,7 +180,7 @@ test.describe('POST /pom-submissions/upsert-batch: creating', () => {
           memberOrgId: posted[index].memberOrgId,
           memberName: posted[index].memberName,
           compliancePeriodYear: currentYear,
-          compliancePeriodQuarter: 'Q1',
+          compliancePeriodQuarter: 'Quarter 1',
           dataBasis: 'Actual',
           tonnageEntries: [
             {
@@ -200,11 +200,11 @@ test.describe('POST /pom-submissions/upsert-batch: creating', () => {
       const schemeOrgId = objectId()
       const [m0, m1] = membersOf(2)
       const periods = [
-        [m0, currentYear, 'Q1'],
-        [m0, currentYear, 'Q2'],
-        [m0, currentYear, 'Q4'],
-        [m1, currentYear, 'Q1'],
-        [m1, currentYear, 'Q3']
+        [m0, currentYear, 'Quarter 1'],
+        [m0, currentYear, 'Quarter 2'],
+        [m0, currentYear, 'Quarter 4'],
+        [m1, currentYear, 'Quarter 1'],
+        [m1, currentYear, 'Quarter 3']
       ]
 
       await upserted(
@@ -381,7 +381,7 @@ test.describe('POST /pom-submissions/upsert-batch: amending', () => {
         itemFor(schemeOrgId, newMember),
         itemFor(schemeOrgId, existingB),
         // A different quarter of an existing member has no current row.
-        itemFor(schemeOrgId, existingA, { quarter: 'Q2' })
+        itemFor(schemeOrgId, existingA, { quarter: 'Quarter 2' })
       ])
 
       expect(
@@ -462,7 +462,7 @@ test.describe('POST /pom-submissions/upsert-batch: amending', () => {
       const created = await createInOrder(request, accessToken, [
         { schemeOrgId, memberOrgId: amended },
         { schemeOrgId, memberOrgId: other },
-        { schemeOrgId, memberOrgId: amended, quarter: 'Q2' },
+        { schemeOrgId, memberOrgId: amended, quarter: 'Quarter 2' },
         { schemeOrgId, memberOrgId: another }
       ])
 

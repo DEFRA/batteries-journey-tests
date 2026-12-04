@@ -74,7 +74,14 @@ export const backendUrls = {
     ? `https://ephemeral-protected.api.${environment}.cdp-int.defra.cloud/waste-batteries-submit-backend`
     : runMode === 'e2e'
       ? cdpUrl('waste-batteries-submit-backend')
-      : (process.env.SUBMISSIONS_BACKEND_URL ?? 'http://localhost:8085')
+      : (process.env.SUBMISSIONS_BACKEND_URL ?? 'http://localhost:8085'),
+  // The obligations backend is not published by compose.yml, so outside CDP
+  // set OBLIGATIONS_BACKEND_URL to wherever it runs.
+  obligations: apiKey
+    ? `https://ephemeral-protected.api.${environment}.cdp-int.defra.cloud/waste-batteries-obligations-be`
+    : runMode === 'e2e'
+      ? cdpUrl('waste-batteries-obligations-be')
+      : (process.env.OBLIGATIONS_BACKEND_URL ?? 'http://localhost:8086')
 }
 
 // Extra headers every backend call needs (the gateway's key, when used).
