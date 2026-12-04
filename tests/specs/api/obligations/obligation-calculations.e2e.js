@@ -9,6 +9,7 @@ import {
   objectId,
   previousYear,
   seedPom,
+  upsertBatch,
   year,
   yearBefore
 } from '#utils/obligation-calculations.js'
@@ -780,6 +781,98 @@ test.describe('POST /obligation-calculations: other cases', () => {
       const [next] = await calculated(request, accessToken, scheme, year)
       expect(next.version).toBe(succeeded + 1)
       expect(next.isCurrent).toBe(true)
+    }
+  )
+
+  test(
+    'Should calculate from POM created through a batch upsert (35)',
+    { tag: ['@obligations', '@api'] },
+    async ({ request, accessToken }) => {
+      const schemeOrgId = objectId()
+      const memberOrgId = objectId()
+      const item = (itemYear, tonnes) =>
+        submissionFor({
+          schemeOrgId,
+          memberOrgId,
+          year: itemYear,
+          quarter: 'Quarter 1',
+          tonnage: [['Alkaline', tonnes]]
+        })
+
+      // One batch holds three different years.
+      const results = await upsertBatch(request, accessToken, [
+        item(yearBefore, '30.000'),
+        item(previousYear, '40.000'),
+        item(year, '10.000')
+      ])
+      expect(results.map((result) => result.action)).toEqual([
+        'Created',
+        'Created',
+        'Created'
+      ])
+
+      // The same as scenario 1.
+      const [version] = await calculated(
+        request,
+        accessToken,
+        schemeOrgId,
+        year
+      )
+      expect(version.obligationTonnes).toBe('16.500')
+      expect(version.version).toBe(1)
+    }
+  )
+
+  test(
+    'Should use POM amended and added through a batch upsert (36)',
+    { tag: ['@obligations', '@api'] },
+    async ({ request, accessToken }) => {
+      const schemeOrgId = objectId()
+      const memberOrgId = objectId()
+      const item = (itemYear, quarter, tonnes) =>
+        submissionFor({
+          schemeOrgId,
+          memberOrgId,
+          year: itemYear,
+          quarter,
+          tonnage: [['Alkaline', tonnes]]
+        })
+
+      await upsertBatch(request, accessToken, [
+        item(yearBefore, 'Quarter 1', '30.000'),
+        item(previousYear, 'Quarter 1', '40.000'),
+        item(year, 'Quarter 1', '10.000')
+      ])
+      const [first] = await calculated(request, accessToken, schemeOrgId, year)
+      expect(first.obligationTonnes).toBe('16.500')
+
+      // Amend the earlier year to 20 and add a second quarter of 6.
+      const results = await upsertBatch(request, accessToken, [
+        item(previousYear, 'Quarter 1', '20.000'),
+        item(year, 'Quarter 2', '6.000')
+      ])
+      expect(results.map((result) => result.action)).toEqual([
+        'Amended',
+        'Created'
+      ])
+
+      const [version] = await calculated(
+        request,
+        accessToken,
+        schemeOrgId,
+        year
+      )
+      // The current year is 10 + 6 = 16 over 2 quarters: 16 * 4 / 2 = 32.
+      expect(lineFor(version, year)).toMatchObject({
+        tonnes: '16.000',
+        quartersOfData: 2,
+        annualisedTonnes: '32.000'
+      })
+      expect(lineFor(version, previousYear).tonnes).toBe('20.000')
+      // (32 + 20 + 30) / 3 * 45%
+      expect(version.obligationTonnes).toBe('12.300')
+      expect(version.version).toBe(2)
+      expect(version.supersedesCalculationId).toBe(first.id)
     }
   )
 })

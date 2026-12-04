@@ -2,6 +2,7 @@ import { test, expect } from '#fixtures/index.js'
 import { backendUrls } from '#utils/env.js'
 import {
   authHeaders,
+  base,
   create,
   currentYear,
   objectId
@@ -99,3 +100,18 @@ export const forYear = (versions, onYear) =>
 // The placed-on-market line for one year inside a stored version.
 export const lineFor = (version, onYear) =>
   version.placedOnMarketByYear.find((line) => line.year === onYear)
+
+/**
+ * POST /pom-submissions/upsert-batch, expecting 200. Each item is a body for
+ * submissionFor(). A batch may hold different years, quarters and members.
+ *
+ * @returns {Promise<object[]>} one result per item, with its `action`
+ */
+export async function upsertBatch(request, accessToken, items) {
+  const response = await request.post(`${base}/upsert-batch`, {
+    headers: authHeaders(accessToken),
+    data: items
+  })
+  expect(response.status(), 'upsert batch').toBe(200)
+  return response.json()
+}
