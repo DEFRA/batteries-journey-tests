@@ -23,10 +23,9 @@ import { patch, submissionFor } from '#utils/pom-submissions.js'
 // test uses its own scheme. The years are relative to today because the service
 // takes the current year from its own clock.
 //
-// Not covered here: the endpoint being absent in prod (32), the AWS service to
-// service call (33) and running it locally (34) are checked by hand, and
-// sourceSubmissionIds (21) is not in the response, so it cannot be seen from
-// outside.
+// Not covered here: sourceSubmissionIds (21) is not in the response, so it is
+// checked in the database; the service to service call (33) is checked in the
+// service log; and the database edits (scenario 39) are done by hand.
 
 const threeDecimals = /^\d+\.\d{3}$/
 
@@ -659,6 +658,128 @@ test.describe('POST /obligation-calculations: refusals', () => {
         headers: { ...backendHeaders, Authorization: 'Bearer not-a-token' }
       })
       expect(bad.status(), 'bad token').toBe(401)
+    }
+  )
+})
+
+test.describe('POST /obligation-calculations: other cases', () => {
+  test(
+    'Should count the distinct quarters across members, even when members miss quarters (42)',
+    { tag: ['@obligations', '@api'] },
+    async ({ request, accessToken }) => {
+      const scheme = objectId()
+      const [memberA, memberB] = [objectId(), objectId()]
+      // Member A files Q1 and Q2. Member B files only Q3.
+      await seedPom(request, accessToken, scheme, [
+        { year: yearBefore, tonnes: 30, memberOrgId: memberA },
+        { year: previousYear, tonnes: 40, memberOrgId: memberA },
+        { year, quarter: 1, tonnes: 6, memberOrgId: memberA },
+        { year, quarter: 2, tonnes: 4, memberOrgId: memberA },
+        { year, quarter: 3, tonnes: 5, memberOrgId: memberB }
+      ])
+
+      const [version] = await calculated(request, accessToken, scheme, year)
+
+      // 15 tonnes over Q1, Q2 and Q3: 15 * 4 / 3 = 20.
+      expect(lineFor(version, year)).toMatchObject({
+        tonnes: '15.000',
+        quartersOfData: 3,
+        annualisedTonnes: '20.000',
+        isAnnualisedEstimate: true
+      })
+      // (20 + 40 + 30) / 3 * 45%
+      expect(version.obligationTonnes).toBe('13.500')
+    }
+  )
+
+  test(
+    'Should not calculate the current year until it has a submission of its own (43)',
+    { tag: ['@obligations', '@api'] },
+    async ({ request, accessToken }) => {
+      const scheme = objectId()
+      await seedPom(request, accessToken, scheme, [
+        { year: yearBefore, tonnes: 30 },
+        { year: previousYear, tonnes: 40 }
+      ])
+
+      // The window has data for two years, but the current year has none, as on
+      // 1 January before any Q1 data arrives.
+      const { response, body } = await calculate(request, accessToken, {
+        schemeOrgId: scheme,
+        compliancePeriodYear: year
+      })
+      expect(response.status()).toBe(200)
+      expect(body).toEqual([])
+
+      // Once the year has its own submission it is calculated, as version 1:
+      // the empty call stored nothing.
+      await seedPom(request, accessToken, scheme, [
+        { year, quarter: 1, tonnes: 10 }
+      ])
+      const [version] = await calculated(request, accessToken, scheme, year)
+      expect(version.obligationTonnes).toBe('16.500')
+      expect(version.version).toBe(1)
+      expect(version.supersedesCalculationId).toBeNull()
+    }
+  )
+
+  test(
+    'Should calculate a first year with a zero tonnage return as 0.000 (44)',
+    { tag: ['@obligations', '@api'] },
+    async ({ request, accessToken }) => {
+      const scheme = objectId()
+      await seedPom(request, accessToken, scheme, [
+        { year, quarter: 1, tonnes: 0 }
+      ])
+
+      const [version] = await calculated(request, accessToken, scheme, year)
+
+      // The ticket says a first year has no obligation. The service stores a
+      // calculation of 0.000, with only the current year in the window.
+      expect(version.obligationTonnes).toBe('0.000')
+      expect(version.parameters.windowYearsForCalc).toBe(1)
+      expect(lineFor(version, year)).toMatchObject({
+        tonnes: '0.000',
+        quartersOfData: 1,
+        annualisedTonnes: '0.000'
+      })
+      expect(lineFor(version, year).isAnnualisedEstimate).toBeFalsy()
+    }
+  )
+
+  test(
+    'Should cope with two calculations for the same scheme and year at the same moment (45)',
+    { tag: ['@obligations', '@api'] },
+    async ({ request, accessToken }) => {
+      const scheme = objectId()
+      await seedPom(request, accessToken, scheme, [
+        { year: previousYear, tonnes: 40 },
+        { year, quarter: 1, tonnes: 10 }
+      ])
+      const params = { schemeOrgId: scheme, compliancePeriodYear: year }
+
+      const calls = await Promise.all([
+        calculate(request, accessToken, params),
+        calculate(request, accessToken, params)
+      ])
+
+      // Either both succeed (versions 1 and 2), or one is refused because the
+      // other wrote first. The outcome varies, so both are allowed. Never a 500.
+      const codes = calls.map(({ response }) => response.status())
+      for (const code of codes) expect([200, 400]).toContain(code)
+      const succeeded = codes.filter((code) => code === 200).length
+      expect(succeeded).toBeGreaterThanOrEqual(1)
+      const refused = calls.filter(({ response }) => response.status() === 400)
+      for (const { body } of refused) {
+        expect(JSON.stringify(body)).toContain(
+          'A current obligation calculation already exists for this scheme and compliance year.'
+        )
+      }
+
+      // The chain is still sound: the next version follows the successful ones.
+      const [next] = await calculated(request, accessToken, scheme, year)
+      expect(next.version).toBe(succeeded + 1)
+      expect(next.isCurrent).toBe(true)
     }
   )
 })
