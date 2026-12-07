@@ -11,7 +11,7 @@ const validSubmission = (overrides = {}) => ({
   memberBprn: `BPRN-EA-${currentYear}-000001`,
   schemeMembershipRef: 'SM-0001',
   compliancePeriodYear: currentYear,
-  compliancePeriodQuarter: 'Q1',
+  compliancePeriodQuarter: 'Quarter 1',
   dataBasis: 'Actual',
   tonnageEntries: [
     { classification: { chemistry: 'Alkaline' }, tonnes: '12.500' }

@@ -132,6 +132,7 @@ npm run lint && npm run format:check
 | `ADMIN_TEST_PASSWORD`       | —                                         | Password for that account; never commit it                                    |
 | `CDP_API_KEY`               | —                                         | `e2e` mode from a laptop: Developer API key, routes API tests via the gateway |
 | `SUBMISSIONS_BACKEND_URL`   | `http://localhost:8085`                   | Submissions backend for API tests (ignored in `e2e` mode)                     |
+| `OBLIGATIONS_BACKEND_URL`   | `http://localhost:8086`                   | Obligations backend for API tests (ignored in `e2e` mode)                     |
 | `DEFRA_ID_STUB_URL`         | `http://localhost:3200`                   | Defra ID stub that issues API test tokens (ignored in `e2e` mode)             |
 | `DEFRA_ID_USER`             | `batteries-journey-autotests@example.com` | Stub user the API tests sign in as                                            |
 | `DEFRA_ID_CLIENT_SECRET`    | `test_value`                              | Stub client secret (the stub's dummy value)                                   |

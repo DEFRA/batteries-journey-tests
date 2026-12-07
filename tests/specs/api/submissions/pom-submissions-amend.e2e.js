@@ -205,7 +205,7 @@ test.describe('PATCH /pom-submissions: atomic and exclusive', () => {
           schemeOrgId: key.schemeOrgId,
           memberOrgId: key.memberOrgId,
           compliancePeriodYears: currentYear,
-          compliancePeriodQuarters: 'Q1',
+          compliancePeriodQuarters: 'Quarter 1',
           returnCurrentOnly: true
         })
         expect(current.totalCount, `after amendment ${amendment}`).toBe(1)
@@ -546,7 +546,9 @@ test.describe('PATCH /pom-submissions: how the record is found', () => {
       const key = { schemeOrgId: objectId(), memberOrgId: objectId() }
       const otherMember = { ...key, memberOrgId: objectId() }
       const q1 = await create(request, accessToken, key)
-      const q2 = await create(request, accessToken, key, { quarter: 'Q2' })
+      const q2 = await create(request, accessToken, key, {
+        quarter: 'Quarter 2'
+      })
       const previousYear = await create(request, accessToken, key, {
         year: currentYear - 1
       })

@@ -38,7 +38,7 @@ export const submissionFor = ({
   schemeOrgId,
   memberOrgId,
   year = currentYear,
-  quarter = 'Q1',
+  quarter = 'Quarter 1',
   memberName = 'Journey Test Member Ltd',
   schemeMembershipRef = 'SM-0001',
   dataBasis = 'Actual',

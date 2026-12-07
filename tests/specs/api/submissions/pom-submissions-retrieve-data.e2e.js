@@ -96,7 +96,10 @@ const periodsOf = (items) =>
     .sort()
 
 const allQuarters = (year) =>
-  ['Q1', 'Q2', 'Q3', 'Q4'].map((quarter) => ({ year, quarter }))
+  ['Quarter 1', 'Quarter 2', 'Quarter 3', 'Quarter 4'].map((quarter) => ({
+    year,
+    quarter
+  }))
 
 test.describe('GET /pom-submissions: years look-back', () => {
   test(
@@ -105,9 +108,9 @@ test.describe('GET /pom-submissions: years look-back', () => {
     async ({ request, accessToken }) => {
       const schemeOrgId = objectId()
       await seed(request, accessToken, schemeOrgId, objectId(), [
-        { year: currentYear, quarter: 'Q1' },
-        { year: currentYear - 1, quarter: 'Q1' },
-        { year: currentYear - 2, quarter: 'Q1' }
+        { year: currentYear, quarter: 'Quarter 1' },
+        { year: currentYear - 1, quarter: 'Quarter 1' },
+        { year: currentYear - 2, quarter: 'Quarter 1' }
       ])
 
       const { response, body } = await list(request, accessToken, {
@@ -117,9 +120,9 @@ test.describe('GET /pom-submissions: years look-back', () => {
 
       expect(response.status()).toBe(200)
       expect(periodsOf(body.items)).toEqual([
-        `${currentYear - 2} Q1`,
-        `${currentYear - 1} Q1`,
-        `${currentYear} Q1`
+        `${currentYear - 2} Quarter 1`,
+        `${currentYear - 1} Quarter 1`,
+        `${currentYear} Quarter 1`
       ])
       expect(body.totalCount).toBe(3)
     }
@@ -131,8 +134,8 @@ test.describe('GET /pom-submissions: years look-back', () => {
     async ({ request, accessToken }) => {
       const schemeOrgId = objectId()
       await seed(request, accessToken, schemeOrgId, objectId(), [
-        { year: currentYear - 1, quarter: 'Q1' },
-        { year: currentYear - 2, quarter: 'Q1' }
+        { year: currentYear - 1, quarter: 'Quarter 1' },
+        { year: currentYear - 2, quarter: 'Quarter 1' }
       ])
 
       const { body } = await list(request, accessToken, {
@@ -141,8 +144,8 @@ test.describe('GET /pom-submissions: years look-back', () => {
       })
 
       expect(periodsOf(body.items)).toEqual([
-        `${currentYear - 2} Q1`,
-        `${currentYear - 1} Q1`
+        `${currentYear - 2} Quarter 1`,
+        `${currentYear - 1} Quarter 1`
       ])
     }
   )
@@ -153,7 +156,7 @@ test.describe('GET /pom-submissions: years look-back', () => {
     async ({ request, accessToken }) => {
       const schemeOrgId = objectId()
       await seed(request, accessToken, schemeOrgId, objectId(), [
-        { year: currentYear, quarter: 'Q1' }
+        { year: currentYear, quarter: 'Quarter 1' }
       ])
 
       const { response, body } = await list(request, accessToken, {
@@ -176,8 +179,8 @@ test.describe('GET /pom-submissions: years look-back', () => {
     async ({ request, accessToken }) => {
       const schemeOrgId = objectId()
       await seed(request, accessToken, schemeOrgId, objectId(), [
-        { year: currentYear, quarter: 'Q1' },
-        { year: currentYear - 1, quarter: 'Q1' }
+        { year: currentYear, quarter: 'Quarter 1' },
+        { year: currentYear - 1, quarter: 'Quarter 1' }
       ])
 
       const { body } = await list(request, accessToken, {
@@ -185,7 +188,7 @@ test.describe('GET /pom-submissions: years look-back', () => {
         compliancePeriodYears: currentYear
       })
 
-      expect(periodsOf(body.items)).toEqual([`${currentYear} Q1`])
+      expect(periodsOf(body.items)).toEqual([`${currentYear} Quarter 1`])
     }
   )
 
@@ -195,9 +198,9 @@ test.describe('GET /pom-submissions: years look-back', () => {
     async ({ request, accessToken }) => {
       const schemeOrgId = objectId()
       await seed(request, accessToken, schemeOrgId, objectId(), [
-        { year: currentYear, quarter: 'Q1' },
-        { year: currentYear - 1, quarter: 'Q1' },
-        { year: currentYear - 2, quarter: 'Q1' }
+        { year: currentYear, quarter: 'Quarter 1' },
+        { year: currentYear - 1, quarter: 'Quarter 1' },
+        { year: currentYear - 2, quarter: 'Quarter 1' }
       ])
 
       const { body } = await list(request, accessToken, {
@@ -206,8 +209,8 @@ test.describe('GET /pom-submissions: years look-back', () => {
       })
 
       expect(periodsOf(body.items)).toEqual([
-        `${currentYear - 2} Q1`,
-        `${currentYear} Q1`
+        `${currentYear - 2} Quarter 1`,
+        `${currentYear} Quarter 1`
       ])
     }
   )
@@ -233,10 +236,10 @@ test.describe('GET /pom-submissions: quarters', () => {
       })
 
       expect(periodsOf(body.items)).toEqual([
-        `${currentYear} Q1`,
-        `${currentYear} Q2`,
-        `${currentYear} Q3`,
-        `${currentYear} Q4`
+        `${currentYear} Quarter 1`,
+        `${currentYear} Quarter 2`,
+        `${currentYear} Quarter 3`,
+        `${currentYear} Quarter 4`
       ])
       expect(body.items[0]).not.toHaveProperty('totalTonnes')
     }
@@ -257,12 +260,12 @@ test.describe('GET /pom-submissions: quarters', () => {
 
       const { body } = await list(request, accessToken, {
         schemeOrgId,
-        compliancePeriodQuarters: ['Q1', 'Q2']
+        compliancePeriodQuarters: ['Quarter 1', 'Quarter 2']
       })
 
       expect(periodsOf(body.items)).toEqual([
-        `${currentYear} Q1`,
-        `${currentYear} Q2`
+        `${currentYear} Quarter 1`,
+        `${currentYear} Quarter 2`
       ])
     }
   )
@@ -282,14 +285,14 @@ test.describe('GET /pom-submissions: quarters', () => {
       const { body } = await list(request, accessToken, {
         schemeOrgId,
         compliancePeriodYears: [currentYear, currentYear - 1],
-        compliancePeriodQuarters: ['Q3', 'Q4']
+        compliancePeriodQuarters: ['Quarter 3', 'Quarter 4']
       })
 
       expect(periodsOf(body.items)).toEqual([
-        `${currentYear - 1} Q3`,
-        `${currentYear - 1} Q4`,
-        `${currentYear} Q3`,
-        `${currentYear} Q4`
+        `${currentYear - 1} Quarter 3`,
+        `${currentYear - 1} Quarter 4`,
+        `${currentYear} Quarter 3`,
+        `${currentYear} Quarter 4`
       ])
     }
   )
@@ -301,8 +304,8 @@ test.describe('GET /pom-submissions: quarters', () => {
       const schemeOrgId = objectId()
       const memberOrgId = objectId()
       await seed(request, accessToken, schemeOrgId, memberOrgId, [
-        { year: currentYear, quarter: 'Q1' },
-        { year: currentYear, quarter: 'Q3' }
+        { year: currentYear, quarter: 'Quarter 1' },
+        { year: currentYear, quarter: 'Quarter 3' }
       ])
 
       const { body } = await list(request, accessToken, {
@@ -312,8 +315,8 @@ test.describe('GET /pom-submissions: quarters', () => {
       })
 
       expect(periodsOf(body.items)).toEqual([
-        `${currentYear} Q1`,
-        `${currentYear} Q3`
+        `${currentYear} Quarter 1`,
+        `${currentYear} Quarter 3`
       ])
     }
   )
@@ -331,7 +334,7 @@ test.describe('GET /pom-submissions: data returned', () => {
         accessToken,
         schemeOrgId,
         memberOrgId,
-        [{ year: currentYear, quarter: 'Q1' }]
+        [{ year: currentYear, quarter: 'Quarter 1' }]
       )
 
       const { body } = await list(request, accessToken, { schemeOrgId })
@@ -360,7 +363,7 @@ test.describe('GET /pom-submissions: data returned', () => {
       const schemeOrgId = objectId()
       const memberOrgId = objectId()
       await seed(request, accessToken, schemeOrgId, memberOrgId, [
-        { year: currentYear, quarter: 'Q1' }
+        { year: currentYear, quarter: 'Quarter 1' }
       ])
 
       const { body } = await list(request, accessToken, { schemeOrgId })
@@ -382,7 +385,7 @@ test.describe('GET /pom-submissions: data returned', () => {
         schemeOrgId,
         memberOrgId,
         compliancePeriodYear: currentYear,
-        compliancePeriodQuarter: 'Q1',
+        compliancePeriodQuarter: 'Quarter 1',
         dataBasis: 'Actual',
         submittedOnUtc: expect.stringMatching(utcTimestamp),
         createdAtUtc: expect.stringMatching(utcTimestamp),
@@ -413,7 +416,7 @@ test.describe('GET /pom-submissions/{id}', () => {
         accessToken,
         objectId(),
         objectId(),
-        [{ year: currentYear, quarter: 'Q1' }]
+        [{ year: currentYear, quarter: 'Quarter 1' }]
       )
 
       const response = await request.get(`${base}/${created.id}`, {
@@ -474,10 +477,10 @@ test.describe('GET /pom-submissions: filters', () => {
     async ({ request, accessToken }) => {
       const schemeOrgId = objectId()
       await seed(request, accessToken, schemeOrgId, objectId(), [
-        { year: currentYear, quarter: 'Q1' }
+        { year: currentYear, quarter: 'Quarter 1' }
       ])
       await seed(request, accessToken, schemeOrgId, objectId(), [
-        { year: currentYear, quarter: 'Q1' }
+        { year: currentYear, quarter: 'Quarter 1' }
       ])
 
       const { body } = await list(request, accessToken, { schemeOrgId })
@@ -492,10 +495,10 @@ test.describe('GET /pom-submissions: filters', () => {
     async ({ request, accessToken }) => {
       const memberOrgId = objectId()
       await seed(request, accessToken, objectId(), memberOrgId, [
-        { year: currentYear, quarter: 'Q1' }
+        { year: currentYear, quarter: 'Quarter 1' }
       ])
       await seed(request, accessToken, objectId(), objectId(), [
-        { year: currentYear, quarter: 'Q1' }
+        { year: currentYear, quarter: 'Quarter 1' }
       ])
 
       const { body } = await list(request, accessToken, { memberOrgId })
@@ -516,21 +519,21 @@ test.describe('GET /pom-submissions: filters', () => {
         ...allQuarters(currentYear - 1)
       ])
       await seed(request, accessToken, schemeOrgId, objectId(), [
-        { year: currentYear, quarter: 'Q2' }
+        { year: currentYear, quarter: 'Quarter 2' }
       ])
 
       const { body } = await list(request, accessToken, {
         schemeOrgId,
         memberOrgId,
         compliancePeriodYears: currentYear,
-        compliancePeriodQuarters: 'Q2'
+        compliancePeriodQuarters: 'Quarter 2'
       })
 
       expect(body.items).toHaveLength(1)
       expect(body.items[0]).toMatchObject({
         memberOrgId,
         compliancePeriodYear: currentYear,
-        compliancePeriodQuarter: 'Q2'
+        compliancePeriodQuarter: 'Quarter 2'
       })
     }
   )
@@ -555,7 +558,7 @@ test.describe('GET /pom-submissions: filters', () => {
       const schemeOrgId = objectId()
       const otherMember = objectId()
       await seed(request, accessToken, objectId(), otherMember, [
-        { year: currentYear, quarter: 'Q1' }
+        { year: currentYear, quarter: 'Quarter 1' }
       ])
 
       const { body } = await list(request, accessToken, {
@@ -573,7 +576,7 @@ test.describe('GET /pom-submissions: filters', () => {
     async ({ request, accessToken }) => {
       const schemeOrgId = objectId()
       await seed(request, accessToken, schemeOrgId, objectId(), [
-        { year: currentYear, quarter: 'Q1' }
+        { year: currentYear, quarter: 'Quarter 1' }
       ])
 
       const { response, body } = await list(request, accessToken, {
@@ -591,7 +594,7 @@ test.describe('GET /pom-submissions: filters', () => {
     async ({ request, accessToken }) => {
       const schemeOrgId = objectId()
       await seed(request, accessToken, schemeOrgId, objectId(), [
-        { year: currentYear, quarter: 'Q1' }
+        { year: currentYear, quarter: 'Quarter 1' }
       ])
 
       const withDefault = await list(request, accessToken, { schemeOrgId })
@@ -732,11 +735,11 @@ test.describe('GET /pom-submissions: validation', () => {
 test.describe('GET /pom-submissions: paging', () => {
   // Five submissions, pageSize 2: three pages of 2, 2 and 1.
   const fivePeriods = [
-    { year: currentYear, quarter: 'Q1' },
-    { year: currentYear, quarter: 'Q2' },
-    { year: currentYear, quarter: 'Q3' },
-    { year: currentYear, quarter: 'Q4' },
-    { year: currentYear - 1, quarter: 'Q1' }
+    { year: currentYear, quarter: 'Quarter 1' },
+    { year: currentYear, quarter: 'Quarter 2' },
+    { year: currentYear, quarter: 'Quarter 3' },
+    { year: currentYear, quarter: 'Quarter 4' },
+    { year: currentYear - 1, quarter: 'Quarter 1' }
   ]
 
   test(
@@ -878,7 +881,7 @@ test.describe('GET /pom-submissions: paging', () => {
 })
 
 test.describe('GET /pom-submissions: gzip and the page size cap', () => {
-  const oneSubmission = [{ year: currentYear, quarter: 'Q1' }]
+  const oneSubmission = [{ year: currentYear, quarter: 'Quarter 1' }]
 
   test(
     'Should cap pageSize at 750 when the caller does not accept gzip',
