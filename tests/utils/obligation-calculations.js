@@ -83,6 +83,33 @@ export async function calculate(request, accessToken, params, headers = {}) {
   return { response, body: isJson ? JSON.parse(text) : undefined }
 }
 
+/**
+ * GET /obligation-calculations. The status is not checked, so a test can assert
+ * on a refusal as well as on a success. `query` is a string or an object. The
+ * response is attached to the report before the caller asserts.
+ *
+ * @returns {Promise<{response: object, text: string, body: any}>} `body` is the parsed JSON, if any
+ */
+export async function retrieve(request, accessToken, query, headers) {
+  const search =
+    typeof query === 'string' ? query : new URLSearchParams(query).toString()
+  const response = await request.get(`${calculationsUrl}?${search}`, {
+    headers: headers ?? authHeaders(accessToken)
+  })
+  const text = await response.text()
+  const isJson = /json/.test(response.headers()['content-type'] ?? '')
+  await test.info().attach(`retrieve response (${response.status()})`, {
+    body: text,
+    contentType: isJson ? 'application/json' : 'text/plain'
+  })
+  // A refusal such as a 401 can say JSON and send no body.
+  return {
+    response,
+    text,
+    body: isJson && text ? JSON.parse(text) : undefined
+  }
+}
+
 // Calculates and expects 200. Returns the stored versions.
 export async function calculated(request, accessToken, schemeOrgId, onYear) {
   const { response, body } = await calculate(request, accessToken, {
