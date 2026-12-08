@@ -24,9 +24,11 @@ import { patch, submissionFor } from '#utils/pom-submissions.js'
 // test uses its own scheme. The years are relative to today because the service
 // takes the current year from its own clock.
 //
-// Not covered here: sourceSubmissionIds (21) is not in the response, so it is
-// checked in the database; the service to service call (33) is checked in the
-// service log; and the database edits (scenario 39) are done by hand.
+// sourceSubmissionIds (21) is returned on each year line and is checked against
+// the ids the submit service gave when the POM was created.
+//
+// Not covered here: the service to service call (33) is checked in the service
+// log, and the database edits (scenario 39) are done by hand.
 
 const threeDecimals = /^\d+\.\d{3}$/
 
@@ -149,6 +151,39 @@ test.describe('POST /obligation-calculations: the calculation', () => {
   )
 
   test(
+    'Should list the submissions behind each year line (21)',
+    { tag: ['@obligations', '@api'] },
+    async ({ request, accessToken }) => {
+      const scheme = objectId()
+      const [older, earlier, q1, q2] = await seedPom(
+        request,
+        accessToken,
+        scheme,
+        [
+          { year: yearBefore, tonnes: 30 },
+          { year: previousYear, tonnes: 40 },
+          { year, quarter: 1, tonnes: 10 },
+          { year, quarter: 2, tonnes: 6 }
+        ]
+      )
+
+      const [version] = await calculated(request, accessToken, scheme, year)
+
+      // Each line names the submissions it was built from, so the figure can
+      // be traced back and reproduced.
+      expect(lineFor(version, yearBefore).sourceSubmissionIds).toEqual([
+        older.id
+      ])
+      expect(lineFor(version, previousYear).sourceSubmissionIds).toEqual([
+        earlier.id
+      ])
+      expect([...lineFor(version, year).sourceSubmissionIds].sort()).toEqual(
+        [q1.id, q2.id].sort()
+      )
+    }
+  )
+
+  test(
     'Should divide by 2 when there is only one earlier year (5)',
     { tag: ['@obligations', '@api'] },
     async ({ request, accessToken }) => {
@@ -223,7 +258,7 @@ test.describe('POST /obligation-calculations: the calculation', () => {
     { tag: ['@obligations', '@api'] },
     async ({ request, accessToken }) => {
       const scheme = objectId()
-      await seedPom(request, accessToken, scheme, [
+      const created = await seedPom(request, accessToken, scheme, [
         { year: yearBefore, tonnes: 30 },
         { year: previousYear, tonnes: 40 },
         { year, quarter: 1, tonnes: 5, memberOrgId: objectId() },
@@ -239,6 +274,10 @@ test.describe('POST /obligation-calculations: the calculation', () => {
       })
       // The same as scenario 1.
       expect(version.obligationTonnes).toBe('16.500')
+      // One quarter, but both members' submissions are listed as its sources.
+      expect([...lineFor(version, year).sourceSubmissionIds].sort()).toEqual(
+        [created[2].id, created[3].id].sort()
+      )
     }
   )
 
@@ -671,7 +710,7 @@ test.describe('POST /obligation-calculations: other cases', () => {
       const scheme = objectId()
       const [memberA, memberB] = [objectId(), objectId()]
       // Member A files Q1 and Q2. Member B files only Q3.
-      await seedPom(request, accessToken, scheme, [
+      const created = await seedPom(request, accessToken, scheme, [
         { year: yearBefore, tonnes: 30, memberOrgId: memberA },
         { year: previousYear, tonnes: 40, memberOrgId: memberA },
         { year, quarter: 1, tonnes: 6, memberOrgId: memberA },
@@ -690,6 +729,13 @@ test.describe('POST /obligation-calculations: other cases', () => {
       })
       // (20 + 40 + 30) / 3 * 45%
       expect(version.obligationTonnes).toBe('13.500')
+      // Both members' submissions are listed as sources of the year line.
+      expect([...lineFor(version, year).sourceSubmissionIds].sort()).toEqual(
+        created
+          .slice(2)
+          .map((submission) => submission.id)
+          .sort()
+      )
     }
   )
 
