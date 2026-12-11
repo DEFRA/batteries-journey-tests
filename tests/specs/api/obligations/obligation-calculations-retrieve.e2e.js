@@ -128,7 +128,7 @@ test.describe('GET /obligation-calculations: what comes back', () => {
   )
 
   test(
-    'Should show a zero tonnage return as a figure, not as missing (7)',
+    'Should show a zero tonnage return as a figure, not as missing',
     { tag: ['@obligations', '@api'] },
     async ({ request, accessToken }) => {
       const scheme = objectId()
@@ -151,7 +151,7 @@ test.describe('GET /obligation-calculations: what comes back', () => {
 
 test.describe('GET /obligation-calculations: history', () => {
   test(
-    'Should return every version newest first, with the older figures kept (9, 10, 11, 13, 18)',
+    'Should return every version newest first, with the older figures kept',
     { tag: ['@obligations', '@api'] },
     async ({ request, accessToken }) => {
       const scheme = objectId()
@@ -209,7 +209,7 @@ test.describe('GET /obligation-calculations: history', () => {
   )
 
   test(
-    'Should return every version in one response, with no paging (12)',
+    'Should return every version in one response, with no paging',
     { tag: ['@obligations', '@api'] },
     async ({ request, accessToken }) => {
       test.setTimeout(3 * 60 * 1000)
@@ -229,7 +229,7 @@ test.describe('GET /obligation-calculations: history', () => {
   )
 
   test(
-    'Should give a later year its own history when an earlier year is calculated (14, 17)',
+    'Should give a later year its own history when an earlier year is calculated',
     { tag: ['@obligations', '@api'] },
     async ({ request, accessToken }) => {
       const scheme = objectId()
@@ -265,7 +265,7 @@ test.describe('GET /obligation-calculations: history', () => {
   )
 
   test(
-    'Should not change anything when it reads, and only the calculate writes (35, 36)',
+    'Should not change anything when it reads, and only the calculate writes',
     { tag: ['@obligations', '@api'] },
     async ({ request, accessToken }) => {
       const scheme = objectId()
@@ -294,7 +294,7 @@ test.describe('GET /obligation-calculations: history', () => {
 
 test.describe('GET /obligation-calculations: filters', () => {
   test(
-    'Should filter by scheme, or return every scheme for the year in scheme order (15, 16, 19, 20)',
+    'Should filter by scheme, or return every scheme for the year in scheme order',
     { tag: ['@obligations', '@api'] },
     async ({ request, accessToken }) => {
       const [one, two] = [objectId(), objectId()]
@@ -404,7 +404,7 @@ test.describe('GET /obligation-calculations: bad requests', () => {
   const yearError = 'compliancePeriodYear must be a calendar year.'
 
   test(
-    'Should refuse a missing or invalid year (28, 29, 30, 33)',
+    'Should refuse a missing or invalid year',
     { tag: ['@obligations', '@api'] },
     async ({ request, accessToken }) => {
       // Missing, with and without a scheme, and with the wrong filter name.
@@ -445,7 +445,7 @@ test.describe('GET /obligation-calculations: bad requests', () => {
   )
 
   test(
-    'Should take a scheme id as plain text, and report only the year error when both are wrong (31, 32, 34)',
+    'Should take a scheme id as plain text, and report only the year error when both are wrong',
     { tag: ['@obligations', '@api'] },
     async ({ request, accessToken }) => {
       // The service stores the scheme id as text, exactly as given, and no longer
@@ -485,7 +485,7 @@ test.describe('GET /obligation-calculations: bad requests', () => {
   )
 
   test(
-    'Should refuse a method other than GET and POST (37)',
+    'Should refuse a method other than GET and POST',
     { tag: ['@obligations', '@api'] },
     async ({ request, accessToken }) => {
       const url = `${calculationsUrl}?compliancePeriodYear=${year}`
@@ -501,7 +501,7 @@ test.describe('GET /obligation-calculations: bad requests', () => {
 
 test.describe('GET /obligation-calculations: access', () => {
   test(
-    'Should read with a Defra ID token and refuse a missing or bad token (38, 39)',
+    'Should read with a Defra ID token and refuse a missing or bad token',
     { tag: ['@obligations', '@api'] },
     async ({ request, accessToken }) => {
       const query = { compliancePeriodYear: 2001 }

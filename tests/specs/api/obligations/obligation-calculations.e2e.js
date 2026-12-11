@@ -40,7 +40,7 @@ const figures = (version) => ({
 
 test.describe('POST /obligation-calculations: the calculation', () => {
   test(
-    'Should calculate Q1 only against two earlier years (1)',
+    'Should calculate Q1 only against two earlier years',
     { tag: ['@obligations', '@api'] },
     async ({ request, accessToken }) => {
       const scheme = objectId()
@@ -78,7 +78,7 @@ test.describe('POST /obligation-calculations: the calculation', () => {
   )
 
   test(
-    'Should annualise Q1 and Q2 by 4 over 2 (2)',
+    'Should annualise Q1 and Q2 by 4 over 2',
     { tag: ['@obligations', '@api'] },
     async ({ request, accessToken }) => {
       const scheme = objectId()
@@ -101,7 +101,7 @@ test.describe('POST /obligation-calculations: the calculation', () => {
   )
 
   test(
-    'Should annualise Q1 to Q3 by 4 over 3 (3)',
+    'Should annualise Q1 to Q3 by 4 over 3',
     { tag: ['@obligations', '@api'] },
     async ({ request, accessToken }) => {
       const scheme = objectId()
@@ -125,7 +125,7 @@ test.describe('POST /obligation-calculations: the calculation', () => {
   )
 
   test(
-    'Should not mark a full year as an estimate (4)',
+    'Should not mark a full year as an estimate',
     { tag: ['@obligations', '@api'] },
     async ({ request, accessToken }) => {
       const scheme = objectId()
@@ -151,7 +151,7 @@ test.describe('POST /obligation-calculations: the calculation', () => {
   )
 
   test(
-    'Should list the submissions behind each year line (21)',
+    'Should list the submissions behind each year line',
     { tag: ['@obligations', '@api'] },
     async ({ request, accessToken }) => {
       const scheme = objectId()
@@ -184,7 +184,7 @@ test.describe('POST /obligation-calculations: the calculation', () => {
   )
 
   test(
-    'Should divide by 2 when there is only one earlier year (5)',
+    'Should divide by 2 when there is only one earlier year',
     { tag: ['@obligations', '@api'] },
     async ({ request, accessToken }) => {
       const scheme = objectId()
@@ -210,7 +210,7 @@ test.describe('POST /obligation-calculations: the calculation', () => {
   )
 
   test(
-    'Should count a zero tonnage return as a year, and a missing year as none (6, 7)',
+    'Should count a zero tonnage return as a year, and a missing year as none',
     { tag: ['@obligations', '@api'] },
     async ({ request, accessToken }) => {
       const withZero = objectId()
@@ -236,7 +236,7 @@ test.describe('POST /obligation-calculations: the calculation', () => {
   )
 
   test(
-    'Should round a midpoint up (8)',
+    'Should round a midpoint up',
     { tag: ['@obligations', '@api'] },
     async ({ request, accessToken }) => {
       const scheme = objectId()
@@ -254,7 +254,7 @@ test.describe('POST /obligation-calculations: the calculation', () => {
   )
 
   test(
-    'Should count one quarter when two members file the same quarter (9)',
+    'Should count one quarter when two members file the same quarter',
     { tag: ['@obligations', '@api'] },
     async ({ request, accessToken }) => {
       const scheme = objectId()
@@ -282,7 +282,7 @@ test.describe('POST /obligation-calculations: the calculation', () => {
   )
 
   test(
-    'Should keep tonnes to 3 decimal places (10)',
+    'Should keep tonnes to 3 decimal places',
     { tag: ['@obligations', '@api'] },
     async ({ request, accessToken }) => {
       const scheme = objectId()
@@ -311,7 +311,7 @@ test.describe('POST /obligation-calculations: which years are recalculated', () 
   ]
 
   test(
-    'Should recalculate only the current year for a current year submission (11)',
+    'Should recalculate only the current year for a current year submission',
     { tag: ['@obligations', '@api'] },
     async ({ request, accessToken }) => {
       const scheme = objectId()
@@ -324,7 +324,7 @@ test.describe('POST /obligation-calculations: which years are recalculated', () 
   )
 
   test(
-    'Should recalculate this year and next for a submission a year back (12)',
+    'Should recalculate this year and next for a submission a year back',
     { tag: ['@obligations', '@api'] },
     async ({ request, accessToken }) => {
       const scheme = objectId()
@@ -349,7 +349,7 @@ test.describe('POST /obligation-calculations: which years are recalculated', () 
   )
 
   test(
-    'Should recalculate three years for a submission two years back (13)',
+    'Should recalculate three years for a submission two years back',
     { tag: ['@obligations', '@api'] },
     async ({ request, accessToken }) => {
       const scheme = objectId()
@@ -374,7 +374,7 @@ test.describe('POST /obligation-calculations: which years are recalculated', () 
   )
 
   test(
-    'Should change a later total when an earlier year changes (14)',
+    'Should change a later total when an earlier year changes',
     { tag: ['@obligations', '@api'] },
     async ({ request, accessToken }) => {
       const scheme = objectId()
@@ -407,7 +407,7 @@ test.describe('POST /obligation-calculations: which years are recalculated', () 
   )
 
   test(
-    'Should skip a year that has no data of its own (15)',
+    'Should skip a year that has no data of its own',
     { tag: ['@obligations', '@api'] },
     async ({ request, accessToken }) => {
       const scheme = objectId()
@@ -432,7 +432,7 @@ test.describe('POST /obligation-calculations: which years are recalculated', () 
   )
 
   test(
-    'Should return an empty list when the submission year has no data (16)',
+    'Should return an empty list when the submission year has no data',
     { tag: ['@obligations', '@api'] },
     async ({ request, accessToken }) => {
       const scheme = objectId()
@@ -451,7 +451,7 @@ test.describe('POST /obligation-calculations: which years are recalculated', () 
   )
 
   test(
-    'Should refuse a scheme with no POM at all (17, 23)',
+    'Should refuse a scheme with no POM at all',
     { tag: ['@obligations', '@api'] },
     async ({ request, accessToken }) => {
       const scheme = objectId()
@@ -479,7 +479,7 @@ test.describe('POST /obligation-calculations: which years are recalculated', () 
 
 test.describe('POST /obligation-calculations: versions and what is stored', () => {
   test(
-    'Should add a new version on every run (18)',
+    'Should add a new version on every run',
     { tag: ['@obligations', '@api'] },
     async ({ request, accessToken }) => {
       const scheme = objectId()
@@ -504,7 +504,7 @@ test.describe('POST /obligation-calculations: versions and what is stored', () =
   )
 
   test(
-    'Should record the trigger (19)',
+    'Should record the trigger',
     { tag: ['@obligations', '@api'] },
     async ({ request, accessToken }) => {
       const scheme = objectId()
@@ -524,7 +524,7 @@ test.describe('POST /obligation-calculations: versions and what is stored', () =
   )
 
   test(
-    'Should copy the parameters onto the version (20)',
+    'Should copy the parameters onto the version',
     { tag: ['@obligations', '@api'] },
     async ({ request, accessToken }) => {
       const scheme = objectId()
@@ -545,7 +545,7 @@ test.describe('POST /obligation-calculations: versions and what is stored', () =
   )
 
   test(
-    'Should use only the current version of an amended submission (22)',
+    'Should use only the current version of an amended submission',
     { tag: ['@obligations', '@api'] },
     async ({ request, accessToken }) => {
       const scheme = objectId()
@@ -579,7 +579,7 @@ test.describe('POST /obligation-calculations: versions and what is stored', () =
   )
 
   test(
-    'Should trim spaces around the scheme id (24)',
+    'Should trim spaces around the scheme id',
     { tag: ['@obligations', '@api'] },
     async ({ request, accessToken }) => {
       const scheme = objectId()
@@ -608,7 +608,7 @@ test.describe('POST /obligation-calculations: refusals', () => {
   }
 
   test(
-    'Should refuse a missing schemeOrgId (25)',
+    'Should refuse a missing schemeOrgId',
     { tag: ['@obligations', '@api'] },
     async ({ request, accessToken }) => {
       const { status, text } = await refusal(request, accessToken, {
@@ -620,7 +620,7 @@ test.describe('POST /obligation-calculations: refusals', () => {
   )
 
   test(
-    'Should not refuse a schemeOrgId only because it is not an ObjectId (26)',
+    'Should not refuse a schemeOrgId only because it is not an ObjectId',
     { tag: ['@obligations', '@api'] },
     async ({ request, accessToken }) => {
       // The service stores the scheme id as text and no longer checks its shape.
@@ -637,7 +637,7 @@ test.describe('POST /obligation-calculations: refusals', () => {
   )
 
   test(
-    'Should refuse a year after the current year (27)',
+    'Should refuse a year after the current year',
     { tag: ['@obligations', '@api'] },
     async ({ request, accessToken }) => {
       const { status, text } = await refusal(request, accessToken, {
@@ -653,7 +653,7 @@ test.describe('POST /obligation-calculations: refusals', () => {
 
   for (const badYear of [999, 10000]) {
     test(
-      `Should refuse the year ${badYear} (28)`,
+      `Should refuse the year ${badYear}`,
       { tag: ['@obligations', '@api'] },
       async ({ request, accessToken }) => {
         const { status, text } = await refusal(request, accessToken, {
@@ -667,7 +667,7 @@ test.describe('POST /obligation-calculations: refusals', () => {
   }
 
   test(
-    'Should refuse a missing compliancePeriodYear (29)',
+    'Should refuse a missing compliancePeriodYear',
     { tag: ['@obligations', '@api'] },
     async ({ request, accessToken }) => {
       const { response } = await calculate(request, accessToken, {
@@ -678,7 +678,7 @@ test.describe('POST /obligation-calculations: refusals', () => {
   )
 
   test(
-    'Should refuse a compliancePeriodYear that is not a number (30)',
+    'Should refuse a compliancePeriodYear that is not a number',
     { tag: ['@obligations', '@api'] },
     async ({ request, accessToken }) => {
       const { response } = await calculate(request, accessToken, {
@@ -690,7 +690,7 @@ test.describe('POST /obligation-calculations: refusals', () => {
   )
 
   test(
-    'Should answer 401 without a token or with a bad one (31)',
+    'Should answer 401 without a token or with a bad one',
     { tag: ['@obligations', '@api'] },
     async ({ request }) => {
       const url = `${calculationsUrl}?schemeOrgId=${scheme}&compliancePeriodYear=${year}`
@@ -708,7 +708,7 @@ test.describe('POST /obligation-calculations: refusals', () => {
 
 test.describe('POST /obligation-calculations: other cases', () => {
   test(
-    'Should count the distinct quarters across members, even when members miss quarters (42)',
+    'Should count the distinct quarters across members, even when members miss quarters',
     { tag: ['@obligations', '@api'] },
     async ({ request, accessToken }) => {
       const scheme = objectId()
@@ -744,7 +744,7 @@ test.describe('POST /obligation-calculations: other cases', () => {
   )
 
   test(
-    'Should not calculate the current year until it has a submission of its own (43)',
+    'Should not calculate the current year until it has a submission of its own',
     { tag: ['@obligations', '@api'] },
     async ({ request, accessToken }) => {
       const scheme = objectId()
@@ -775,7 +775,7 @@ test.describe('POST /obligation-calculations: other cases', () => {
   )
 
   test(
-    'Should calculate a first year with a zero tonnage return as 0.000 (44)',
+    'Should calculate a first year with a zero tonnage return as 0.000',
     { tag: ['@obligations', '@api'] },
     async ({ request, accessToken }) => {
       const scheme = objectId()
@@ -801,7 +801,7 @@ test.describe('POST /obligation-calculations: other cases', () => {
   )
 
   test(
-    'Should cope with two calculations for the same scheme and year at the same moment (45)',
+    'Should cope with two calculations for the same scheme and year at the same moment',
     { tag: ['@obligations', '@api'] },
     async ({ request, accessToken }) => {
       const scheme = objectId()
@@ -837,7 +837,7 @@ test.describe('POST /obligation-calculations: other cases', () => {
   )
 
   test(
-    'Should calculate from POM created through a batch upsert (35)',
+    'Should calculate from POM created through a batch upsert',
     { tag: ['@obligations', '@api'] },
     async ({ request, accessToken }) => {
       const schemeOrgId = objectId()
@@ -876,7 +876,7 @@ test.describe('POST /obligation-calculations: other cases', () => {
   )
 
   test(
-    'Should use POM amended and added through a batch upsert (36)',
+    'Should use POM amended and added through a batch upsert',
     { tag: ['@obligations', '@api'] },
     async ({ request, accessToken }) => {
       const schemeOrgId = objectId()
