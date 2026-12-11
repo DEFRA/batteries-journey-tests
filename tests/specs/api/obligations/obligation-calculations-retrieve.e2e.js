@@ -402,7 +402,6 @@ test.describe('GET /obligation-calculations: nothing stored', () => {
 
 test.describe('GET /obligation-calculations: bad requests', () => {
   const yearError = 'compliancePeriodYear must be a calendar year.'
-  const schemeError = 'schemeOrgId must be an ObjectId.'
 
   test(
     'Should refuse a missing or invalid year (28, 29, 30, 33)',
@@ -446,34 +445,34 @@ test.describe('GET /obligation-calculations: bad requests', () => {
   )
 
   test(
-    'Should refuse a scheme id that is not an ObjectId, with every error at once (31, 32, 34)',
+    'Should take a scheme id as plain text, and report only the year error when both are wrong (31, 32, 34)',
     { tag: ['@obligations', '@api'] },
     async ({ request, accessToken }) => {
-      const badSchemes = [
+      // The service stores the scheme id as text, exactly as given, and no longer
+      // checks its shape. An id of any shape is a filter that matches nothing.
+      const unknownSchemes = [
         'not-an-id',
         'abcdef0123456789abcdef0',
         'abcdef0123456789abcdef012',
-        'abcdef0123456789abcdefg1'
+        'abcdef0123456789abcdefg1',
+        objectId().toUpperCase()
       ]
-      for (const bad of badSchemes) {
+      for (const unknown of unknownSchemes) {
         const { response, body } = await retrieve(request, accessToken, {
-          schemeOrgId: bad,
+          schemeOrgId: unknown,
           compliancePeriodYear: year
         })
-        expect(response.status(), bad).toBe(400)
-        expect(body.errors, bad).toEqual({ schemeOrgId: [schemeError] })
+        expect(response.status(), unknown).toBe(200)
+        expect(body, unknown).toEqual([])
       }
 
-      // Scheme and year both wrong: both errors come back together.
+      // Scheme and year both wrong: only the year is refused.
       const both = await retrieve(request, accessToken, {
         schemeOrgId: 'bad',
         compliancePeriodYear: 0
       })
       expect(both.response.status()).toBe(400)
-      expect(both.body.errors).toEqual({
-        schemeOrgId: [schemeError],
-        compliancePeriodYear: [yearError]
-      })
+      expect(both.body.errors).toEqual({ compliancePeriodYear: [yearError] })
 
       // Two years in one request are not supported, and must not be a server error.
       const twoYears = await retrieve(

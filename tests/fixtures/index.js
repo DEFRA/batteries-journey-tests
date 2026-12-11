@@ -3,6 +3,8 @@ import { test as base, expect } from '@playwright/test'
 import { AdminHomePage } from '#pages/admin-home.page.js'
 import { EntraLoginPage } from '#pages/entra-login.page.js'
 import { HomePage } from '#pages/home.page.js'
+import { ObligationDetailPage } from '#pages/obligation-detail.page.js'
+import { ObligationsPage } from '#pages/obligations.page.js'
 import { getAccessToken } from '#utils/defra-id.js'
 import { frontendUrls } from '#utils/env.js'
 
@@ -22,6 +24,12 @@ const test = base.extend({
   },
   adminHomePage: async ({ page }, use) => {
     await use(new AdminHomePage(page, frontendUrls.admin))
+  },
+  obligationsPage: async ({ page }, use) => {
+    await use(new ObligationsPage(page, frontendUrls.admin))
+  },
+  obligationDetailPage: async ({ page }, use) => {
+    await use(new ObligationDetailPage(page, frontendUrls.admin))
   },
   entraLoginPage: async ({ page }, use) => {
     await use(new EntraLoginPage(page))

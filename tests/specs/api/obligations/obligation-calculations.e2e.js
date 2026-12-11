@@ -620,15 +620,19 @@ test.describe('POST /obligation-calculations: refusals', () => {
   )
 
   test(
-    'Should refuse a schemeOrgId that is not an ObjectId (26)',
+    'Should not refuse a schemeOrgId only because it is not an ObjectId (26)',
     { tag: ['@obligations', '@api'] },
     async ({ request, accessToken }) => {
+      // The service stores the scheme id as text and no longer checks its shape.
+      // The submit service still does, so the call may fail further on, but it
+      // must not come back as the old ObjectId refusal, and it must not be a
+      // server error.
       const { status, text } = await refusal(request, accessToken, {
         schemeOrgId: 'not-an-id',
         compliancePeriodYear: year
       })
-      expect(status).toBe(400)
-      expect(text).toContain('schemeOrgId must be an ObjectId.')
+      expect(text).not.toContain('must be an ObjectId')
+      expect(status).toBeLessThan(500)
     }
   )
 
@@ -785,12 +789,14 @@ test.describe('POST /obligation-calculations: other cases', () => {
       // calculation of 0.000, with only the current year in the window.
       expect(version.obligationTonnes).toBe('0.000')
       expect(version.parameters.windowYearsForCalc).toBe(1)
+      // One quarter is fewer than four, so the year is an estimate even though
+      // 0 x 4 / 1 is still 0.
       expect(lineFor(version, year)).toMatchObject({
         tonnes: '0.000',
         quartersOfData: 1,
-        annualisedTonnes: '0.000'
+        annualisedTonnes: '0.000',
+        isAnnualisedEstimate: true
       })
-      expect(lineFor(version, year).isAnnualisedEstimate).toBeFalsy()
     }
   )
 

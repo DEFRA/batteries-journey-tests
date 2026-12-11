@@ -1,0 +1,397 @@
+import { test, expect } from '#fixtures/index.js'
+import { adminCredentials } from '#utils/env.js'
+import { list } from '#utils/pom-submissions.js'
+import {
+  calculated,
+  forYear,
+  lineFor,
+  objectId,
+  previousYear,
+  retrieve,
+  seedPom,
+  year,
+  yearBefore
+} from '#utils/obligation-calculations.js'
+import { tonnes } from '#pages/obligation-detail.page.js'
+
+// The regulator's journeys through the admin panel.
+//
+// Two kinds of test, so that nobody changing data can make them fail:
+//
+// 1. Choosing on the choose page. It offers only four schemes whose data other
+//    people use and cannot be undone, so these tests check where the choices
+//    lead. The home page journey (BatteryBack, current year) also compares the page with
+//    the calculation the API returns. It writes to that scheme only when
+//    nothing is calculated yet (see ensureCalculation), and data is never
+//    deleted, so once it exists it stays.
+// 2. What the detail page shows. Each test makes its own scheme (the page
+//    takes any scheme id), puts POM into the submit service, calculates through
+//    the obligations API, and opens /obligations/{year}/{schemeOrgId}. Nothing
+//    is shared between tests, and the four listed schemes are left alone.
+//
+// Needs the backends (CDP_API_KEY outside CDP) and an Entra test account
+// (ADMIN_TEST_USERNAME, ADMIN_TEST_PASSWORD).
+
+const schemes = [
+  { name: 'BatteryBack', id: '000000000000000000000001' },
+  { name: 'ERP UK Ltd', id: '000000000000000000000002' },
+  {
+    name: 'Recycling Lives Compliance Services',
+    id: '000000000000000000000003'
+  },
+  { name: 'Valpak Ltd', id: '000000000000000000000004' }
+]
+
+// One row per quarter, each with the same tonnage.
+const quarters = (year, tonnes, which = [1, 2, 3, 4]) =>
+  which.map((quarter) => ({ year, quarter, tonnes }))
+
+// The current calculation the API holds for a listed scheme and year. When there
+// is none, it is made: four quarters are submitted if nothing was submitted for
+// the year, then the year is calculated. Submissions and calculations are never
+// removed, so this happens once and later runs only read.
+async function ensureCalculation(request, accessToken, scheme, year) {
+  const current = async () => {
+    const { body } = await retrieve(request, accessToken, {
+      compliancePeriodYear: year,
+      schemeOrgId: scheme.id
+    })
+    return body.find((version) => version.isCurrent)
+  }
+  const existing = await current()
+  if (existing) return existing
+
+  const submitted = await list(request, accessToken, {
+    schemeOrgId: scheme.id,
+    compliancePeriodYears: year
+  })
+  if (submitted.items.length === 0) {
+    await seedPom(request, accessToken, scheme.id, quarters(year, 10))
+  }
+  await calculated(request, accessToken, scheme.id, year)
+  return current()
+}
+
+test.describe('View obligation calculations', () => {
+  test.beforeEach(async ({ adminHomePage, entraLoginPage }) => {
+    // eslint-disable-next-line playwright/no-skipped-test -- needs a real Entra test account
+    test.skip(
+      !adminCredentials.username || !adminCredentials.password,
+      'Set ADMIN_TEST_USERNAME and ADMIN_TEST_PASSWORD to view the obligation pages'
+    )
+
+    await adminHomePage.open()
+    await adminHomePage.signInLink.click()
+    await entraLoginPage.signIn(
+      adminCredentials.username,
+      adminCredentials.password
+    )
+    await expect(adminHomePage.signOutLink).toBeVisible()
+  })
+
+  test(
+    'Should go from the home page to a scheme and year and back',
+    { tag: ['@ui', '@obligations'] },
+    async ({
+      page,
+      request,
+      accessToken,
+      adminHomePage,
+      obligationsPage,
+      obligationDetailPage
+    }) => {
+      // BatteryBack is one of the four listed schemes. The calculation is read
+      // from the API (and made first if nothing is stored), then the page is
+      // checked against it.
+      const current = await ensureCalculation(
+        request,
+        accessToken,
+        schemes[0],
+        year
+      )
+      expect(
+        current,
+        `BatteryBack ${year} has no calculation even after submitting and calculating`
+      ).toBeDefined()
+
+      await adminHomePage.viewObligationLink.click()
+      await expect(page).toHaveURL(/\/obligations$/)
+      await expect(obligationsPage.pageHeading).toHaveText(
+        'View an indicative obligation'
+      )
+      await obligationsPage.choose({ year, scheme: 'BatteryBack' })
+      await obligationsPage.submitButton.click()
+
+      await expect(page).toHaveURL(
+        new RegExp(`/obligations/${year}/${schemes[0].id}$`)
+      )
+      await expect(page).toHaveTitle(
+        `${year} indicative obligation | waste-batteries-admin-panel-fe`
+      )
+      await expect(obligationDetailPage.pageHeading).toHaveText(
+        `${year} indicative obligation`
+      )
+      // The figure and every year row match the API.
+      await obligationDetailPage.expectShows(current)
+
+      await obligationDetailPage.backLink.click()
+
+      await expect(page).toHaveURL(/\/obligations$/)
+      await expect(obligationsPage.pageHeading).toHaveText(
+        'View an indicative obligation'
+      )
+    }
+  )
+
+  test(
+    'Should open the page for each scheme in the list',
+    { tag: ['@ui', '@obligations'] },
+    async ({ page, obligationsPage, obligationDetailPage }) => {
+      for (const scheme of schemes) {
+        await obligationsPage.open()
+        await obligationsPage.choose({ year, scheme: scheme.name })
+        await obligationsPage.submitButton.click()
+
+        await expect(page).toHaveURL(
+          new RegExp(`/obligations/${year}/${scheme.id}$`)
+        )
+        await expect(obligationDetailPage.pageHeading).toHaveText(
+          new RegExp(`^(No )?${year} indicative obligation$`)
+        )
+      }
+    }
+  )
+
+  test(
+    'Should ask for a year and a scheme when neither is chosen',
+    { tag: ['@ui', '@obligations'] },
+    async ({ page, obligationsPage }) => {
+      await obligationsPage.open()
+
+      await obligationsPage.submitButton.click()
+
+      await expect(page).toHaveTitle(
+        'Error: View an indicative obligation | waste-batteries-admin-panel-fe'
+      )
+      await expect(obligationsPage.errorSummary).toContainText(
+        'There is a problem'
+      )
+      await expect(
+        obligationsPage.yearGroup.getByText('Select a compliance year')
+      ).toBeVisible()
+      await expect(
+        obligationsPage.schemeGroup.getByText('Select a compliance scheme')
+      ).toBeVisible()
+
+      // Each link in the summary moves focus to the first radio of its list.
+      await obligationsPage.errorLink('Select a compliance year').click()
+      await expect(obligationsPage.yearRadio(2027)).toBeFocused()
+      await obligationsPage.errorLink('Select a compliance scheme').click()
+      await expect(obligationsPage.schemeRadio('BatteryBack')).toBeFocused()
+    }
+  )
+
+  test(
+    'Should keep the year when no scheme is chosen',
+    { tag: ['@ui', '@obligations'] },
+    async ({ obligationsPage }) => {
+      await obligationsPage.open()
+      await obligationsPage.choose({ year })
+
+      await obligationsPage.submitButton.click()
+
+      await expect(
+        obligationsPage.schemeGroup.getByText('Select a compliance scheme')
+      ).toBeVisible()
+      await expect(
+        obligationsPage.errorLink('Select a compliance year')
+      ).toBeHidden()
+      await expect(obligationsPage.yearRadio(year)).toBeChecked()
+    }
+  )
+
+  test(
+    'Should show 0.000 tonnes when every quarter was submitted as zero',
+    { tag: ['@ui', '@obligations'] },
+    async ({ page, request, accessToken, obligationDetailPage }) => {
+      const schemeOrgId = objectId()
+      await seedPom(request, accessToken, schemeOrgId, quarters(year, 0))
+      await calculated(request, accessToken, schemeOrgId, year)
+
+      await obligationDetailPage.open(year, schemeOrgId)
+
+      await expect(page).toHaveTitle(
+        `${year} indicative obligation | waste-batteries-admin-panel-fe`
+      )
+      await expect(obligationDetailPage.pageHeading).toHaveText(
+        `${year} indicative obligation`
+      )
+      await expect(obligationDetailPage.obligation('0.000')).toBeVisible()
+      // A full year of zeros is a year with data: one row, no estimate.
+      await obligationDetailPage.expectYearRow(String(year), '0.000')
+      await expect(obligationDetailPage.estimateNote).toBeHidden()
+      await obligationDetailPage.expectCalculation({
+        average: '(0.000) ÷ 1 = 0.000 tonnes',
+        obligation: '0.000 × 45% = 0.000 tonnes'
+      })
+    }
+  )
+
+  test(
+    'Should show a reported row and an estimated row when only some quarters were submitted as zero',
+    { tag: ['@ui', '@obligations'] },
+    async ({ request, accessToken, obligationDetailPage }) => {
+      const schemeOrgId = objectId()
+      await seedPom(
+        request,
+        accessToken,
+        schemeOrgId,
+        quarters(year, 0, [1, 2, 3])
+      )
+      await calculated(request, accessToken, schemeOrgId, year)
+
+      await obligationDetailPage.open(year, schemeOrgId)
+
+      await expect(obligationDetailPage.obligation('0.000')).toBeVisible()
+      await obligationDetailPage.expectYearRow(
+        `${year} (Q1, Q2, Q3 reported)`,
+        '0.000'
+      )
+      await obligationDetailPage.expectYearRow(`${year} (estimated)`, '0.000')
+      await expect(obligationDetailPage.estimateNote).toBeVisible()
+      // The page shows an estimate because the API says the year is one.
+      const { body } = await retrieve(request, accessToken, {
+        compliancePeriodYear: year,
+        schemeOrgId
+      })
+      expect(lineFor(forYear(body, year), year)).toMatchObject({
+        quartersOfData: 3,
+        isAnnualisedEstimate: true
+      })
+      await obligationDetailPage.expectCalculation({
+        average: '(0.000) ÷ 1 = 0.000 tonnes',
+        obligation: '0.000 × 45% = 0.000 tonnes'
+      })
+    }
+  )
+
+  test(
+    'Should average three years of data when the compliance year has all four quarters',
+    { tag: ['@ui', '@obligations'] },
+    async ({ request, accessToken, obligationDetailPage }) => {
+      const schemeOrgId = objectId()
+      await seedPom(request, accessToken, schemeOrgId, [
+        ...quarters(yearBefore, 10),
+        ...quarters(previousYear, 20),
+        ...quarters(year, 30)
+      ])
+      // Calculating the earliest year also stores the later ones, which have
+      // their own data.
+      await calculated(request, accessToken, schemeOrgId, yearBefore)
+
+      await obligationDetailPage.open(year, schemeOrgId)
+
+      await expect(obligationDetailPage.pageHeading).toHaveText(
+        `${year} indicative obligation`
+      )
+      await expect(obligationDetailPage.obligation('36.000')).toBeVisible()
+      await obligationDetailPage.expectYearRow(String(yearBefore), '40.000')
+      await obligationDetailPage.expectYearRow(String(previousYear), '80.000')
+      await obligationDetailPage.expectYearRow(String(year), '120.000')
+      await expect(obligationDetailPage.estimateNote).toBeHidden()
+      await obligationDetailPage.expectCalculation({
+        average: '(40.000 + 80.000 + 120.000) ÷ 3 = 80.000 tonnes',
+        obligation: '80.000 × 45% = 36.000 tonnes'
+      })
+    }
+  )
+
+  // Scenario 29 in EB327-scenarios.md. Q2 and Q3 were submitted, but the page
+  // builds its label by counting up from Q1 and says "Q1, Q2 reported". The
+  // team is deciding how to word this. When it is decided, this test is
+  // expected to fail, and the label below is the line to change.
+  test(
+    'Should label a year with only Q2 and Q3 submitted as Q1, Q2 reported (wording under discussion)',
+    { tag: ['@ui', '@obligations'] },
+    async ({ request, accessToken, obligationDetailPage }) => {
+      const schemeOrgId = objectId()
+      await seedPom(request, accessToken, schemeOrgId, [
+        { year, quarter: 2, tonnes: 10 },
+        { year, quarter: 3, tonnes: 20 }
+      ])
+      await calculated(request, accessToken, schemeOrgId, year)
+
+      await obligationDetailPage.open(year, schemeOrgId)
+
+      // 10 + 20 = 30 submitted, annualised to 30 × 4 ÷ 2 = 60.
+      await expect(obligationDetailPage.obligation('27.000')).toBeVisible()
+      await obligationDetailPage.expectYearRow(
+        `${year} (Q1, Q2 reported)`,
+        '30.000'
+      )
+      await obligationDetailPage.expectYearRow(`${year} (estimated)`, '60.000')
+      await expect(obligationDetailPage.estimateNote).toBeVisible()
+      await obligationDetailPage.expectCalculation({
+        average: '(60.000) ÷ 1 = 60.000 tonnes',
+        obligation: '60.000 × 45% = 27.000 tonnes'
+      })
+    }
+  )
+
+  test(
+    'Should show only the current version after a recalculation',
+    { tag: ['@ui', '@obligations'] },
+    async ({ request, accessToken, obligationDetailPage }) => {
+      const schemeOrgId = objectId()
+      await seedPom(request, accessToken, schemeOrgId, [
+        { year, quarter: 1, tonnes: 10 },
+        { year, quarter: 2, tonnes: 10 },
+        { year, quarter: 3, tonnes: 30 }
+      ])
+      await calculated(request, accessToken, schemeOrgId, year)
+      // A fourth quarter arrives and the year is calculated again.
+      await seedPom(request, accessToken, schemeOrgId, [
+        { year, quarter: 4, tonnes: 10 }
+      ])
+      await calculated(request, accessToken, schemeOrgId, year)
+      const { body } = await retrieve(request, accessToken, {
+        compliancePeriodYear: year,
+        schemeOrgId
+      })
+      const current = body.find((version) => version.isCurrent)
+      const superseded = body.filter((version) => !version.isCurrent)
+      expect(body).toHaveLength(2)
+      expect(superseded[0].obligationTonnes).not.toBe(current.obligationTonnes)
+
+      await obligationDetailPage.open(year, schemeOrgId)
+
+      await obligationDetailPage.expectShows(current)
+      await expect(
+        obligationDetailPage.obligation(tonnes(superseded[0].obligationTonnes))
+      ).toBeHidden()
+    }
+  )
+
+  test(
+    'Should say there are no calculations for a scheme with none stored',
+    { tag: ['@ui', '@obligations'] },
+    async ({ page, obligationDetailPage }) => {
+      // A scheme made up for this test has nothing stored, so nothing needs
+      // seeding and nothing is left behind.
+      await obligationDetailPage.open(year, objectId())
+
+      await expect(obligationDetailPage.pageHeading).toHaveText(
+        `No ${year} indicative obligation`
+      )
+      await expect(obligationDetailPage.noCalculationText(year)).toBeVisible()
+      await expect(obligationDetailPage.estimateNote).toBeHidden()
+
+      await obligationDetailPage.chooseAgainLink.click()
+      await expect(page).toHaveURL(/\/obligations$/)
+
+      await page.goBack()
+      await obligationDetailPage.backLink.click()
+      await expect(page).toHaveURL(/\/obligations$/)
+    }
+  )
+})
