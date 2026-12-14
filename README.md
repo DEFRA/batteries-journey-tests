@@ -127,8 +127,8 @@ npm run lint && npm run format:check
 | `REGISTRATION_FRONTEND_URL` | `http://localhost:3000`                   | Registration frontend (ignored in `e2e` mode)                                 |
 | `SUBMISSIONS_FRONTEND_URL`  | `http://localhost:3001`                   | Submissions frontend (ignored in `e2e` mode)                                  |
 | `OBLIGATIONS_FRONTEND_URL`  | `http://localhost:3002`                   | Obligations frontend (ignored in `e2e` mode)                                  |
-| `ADMIN_FRONTEND_URL`        | `http://localhost:3003`                   | Admin panel frontend (ignored in `e2e` mode; not in the Compose stack)        |
-| `ADMIN_TEST_USERNAME`       | —                                         | Entra ID test account for the admin sign-in test (skips if unset)             |
+| `ADMIN_FRONTEND_URL`        | `http://localhost:3003`                   | Admin panel frontend (ignored in `e2e` mode)                                  |
+| `ADMIN_TEST_USERNAME`       | —                                         | Entra ID test account for the admin specs on TEST (skips if unset)            |
 | `ADMIN_TEST_PASSWORD`       | —                                         | Password for that account; never commit it                                    |
 | `CDP_API_KEY`               | —                                         | `e2e` mode from a laptop: Developer API key, routes API tests via the gateway |
 | `SUBMISSIONS_BACKEND_URL`   | `http://localhost:8085`                   | Submissions backend for API tests (ignored in `e2e` mode)                     |
@@ -140,6 +140,7 @@ npm run lint && npm run format:check
 | `CI`                        | —                                         | Set by `test:github`: one worker, one retry, `test.only` forbidden            |
 | `<SERVICE>_TAG`             | `latest`                                  | Compose image tag per service, e.g. `WASTE_BATTERIES_REG_FRONTEND_TAG`        |
 | `<SERVICE>_PATH`            | `../<service>`                            | Source location for `compose.build.yml`                                       |
+| `ADMIN_STACK`               | —                                         | `true` when the Compose stack has the admin profile; runs `specs/ui/admin`    |
 
 ## Folder structure
 
@@ -169,17 +170,19 @@ action.yml             # composite action for running this suite from other repo
 [`compose.yml`](compose.yml) runs everything on one network
 (`batteries-journey-tests`), so services resolve each other by name:
 
-| Service                           | Host port | Notes                                         |
-| --------------------------------- | --------- | --------------------------------------------- |
-| `waste-batteries-reg-frontend`    | 3000      |                                               |
-| `waste-batteries-submit-frontend` | 3001      |                                               |
-| `waste-batteries-obligations-fe`  | 3002      |                                               |
-| three backends                    | —         | port 8085 inside the network                  |
-| `mongodb`, `redis`                | —         |                                               |
-| `floci`                           | 4566      | LocalStack substitute: S3, SQS, SNS, DynamoDB |
-| `cdp-defra-id-stub`               | 3200      | Defra ID sign-in stub                         |
-| `cdp-uploader`                    | 7337      | File uploads with mocked virus scanning       |
-| `playwright` (profile)            | —         | Optional: run the suite inside the stack      |
+| Service                           | Host port  | Notes                                                                        |
+| --------------------------------- | ---------- | ---------------------------------------------------------------------------- |
+| `waste-batteries-reg-frontend`    | 3000       |                                                                              |
+| `waste-batteries-submit-frontend` | 3001       |                                                                              |
+| `waste-batteries-obligations-fe`  | 3002       |                                                                              |
+| three backends                    | 8085, 8086 | submissions and obligations are published, for the admin specs' set-up calls |
+| `mongodb`, `redis`                | —          |                                                                              |
+| `floci`                           | 4566       | LocalStack substitute: S3, SQS, SNS, DynamoDB                                |
+| `cdp-defra-id-stub`               | 3200       | Defra ID sign-in stub                                                        |
+| `cdp-uploader`                    | 7337       | File uploads with mocked virus scanning                                      |
+| `waste-batteries-admin-panel-fe`  | 3003       | Profile `admin` (see below)                                                  |
+| `entra-stub`                      | 8080       | Profile `admin`: stand-in for Entra ID                                       |
+| `playwright` (profile)            | —          | Optional: run the suite inside the stack                                     |
 
 - **Image versions**: `docker compose pull` before a run (Compose does not
   auto-pull). Pin a version with its tag variable:
@@ -207,6 +210,57 @@ action.yml             # composite action for running this suite from other repo
   `compose.yml`, add its `.env` file, and add a build entry in
   `compose.build.yml`.
 - **Tests inside the stack**: `docker compose --profile playwright run --rm playwright`.
+
+## Admin panel in the Compose stack
+
+The admin panel specs (`tests/specs/ui/admin`) run in the GitHub pipeline.
+The admin panel and its sign-in stand-in are in the Compose profile `admin`,
+so a plain `docker compose up` is unchanged. API specs (`tests/specs/api`)
+still do not run in the stack; they target a CDP environment. The admin specs
+call the submissions and obligations APIs only to create their data.
+
+```bash
+docker compose -f compose.yml -f compose.build.yml build waste-batteries-admin-panel-fe
+WASTE_BATTERIES_ADMIN_PANEL_FE_TAG=local docker compose --profile admin up --wait -d
+ADMIN_STACK=true DEFRA_ID_STUB_URL=http://cdp-defra-id-stub:3200 npm run test:github
+```
+
+The last command needs `127.0.0.1 cdp-defra-id-stub` in `/etc/hosts` (see the
+token issuer note below).
+
+How it is wired, and why:
+
+- **Entra stub.** `entra-stub` is `navikt/mock-oauth2-server`, with the sign-in
+  page copied from the admin panel repo (`docker/config/entra-stub`). In
+  `github` mode `EntraLoginPage.signIn` fills that page's form with admin
+  claims (`roles: ["admin"]`, `scp: "Obligations.Read"`, and the test account's
+  display name) instead of the Microsoft pages. The spec is the same as on
+  TEST. The admin panel, the obligations service and the browser all use
+  `entra-stub:8080`, so the token issuer matches. Chromium maps that name to
+  `127.0.0.1` with a host resolver rule in `playwright.config.js`.
+- **Admin panel image.** The published image is the production build. It only
+  accepts an `https` sign-in provider and has no dev dependencies, so CI builds
+  the admin repo's `development` stage from `main` (`compose.build.yml`) and
+  runs it with `NODE_ENV=development`. A `Depends-On:` line for
+  `waste-batteries-admin-panel-fe` builds that branch instead.
+- **Obligations reads and writes.** The obligations service accepts the stub's
+  Entra tokens for reads (`Entra__*` in its env file). Calculating needs a
+  Defra ID token from `cdp-defra-id-stub`.
+- **Service token.** Outside AWS there is no STS, so the obligations and
+  submissions services use a shared development token (`SubmitApi__Mode` and
+  `ServiceAuth__Mode` set to `Development`, which needs
+  `ASPNETCORE_ENVIRONMENT=Development`).
+- **Token issuer.** The Defra ID stub signs tokens with the host the caller
+  used, and the backends accept only `cdp-defra-id-stub:3200`. The action adds
+  `127.0.0.1 cdp-defra-id-stub` to `/etc/hosts` on the runner and sets
+  `DEFRA_ID_STUB_URL` to that name.
+- **MongoDB.** It runs as a one-node replica set, because the submissions
+  service writes in transactions. The init script must not write: the set has
+  no primary yet when it runs.
+- **Who gets it.** The action input `admin-panel` turns all of this on. It is
+  on for this repo's own runs only, so a service repo calling the workflow
+  keeps its current stack. The MongoDB and development-token settings apply to
+  every run.
 
 ## CDP Portal
 
