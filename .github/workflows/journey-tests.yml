@@ -47,6 +47,10 @@ on:
         description: Branch of waste-batteries-obligations-be to build (blank = DockerHub latest)
         required: false
         default: ''
+      waste-batteries-admin-panel-fe-branch:
+        description: Branch of waste-batteries-admin-panel-fe to build (blank = main)
+        required: false
+        default: ''
       browser:
         description: Browser to run tests against
         required: false
@@ -88,6 +92,10 @@ on:
         required: false
         default: ''
       waste-batteries-obligations-be-branch:
+        type: string
+        required: false
+        default: ''
+      waste-batteries-admin-panel-fe-branch:
         type: string
         required: false
         default: ''
@@ -149,6 +157,7 @@ jobs:
           WASTE_BATTERIES_REG_BACKEND_BRANCH: ${{ inputs.waste-batteries-reg-backend-branch }}
           WASTE_BATTERIES_SUBMIT_BACKEND_BRANCH: ${{ inputs.waste-batteries-submit-backend-branch }}
           WASTE_BATTERIES_OBLIGATIONS_BE_BRANCH: ${{ inputs.waste-batteries-obligations-be-branch }}
+          WASTE_BATTERIES_ADMIN_PANEL_FE_BRANCH: ${{ inputs.waste-batteries-admin-panel-fe-branch }}
           WASTE_BATTERIES_REG_FRONTEND_TAG: ${{ inputs.waste-batteries-reg-frontend-tag }}
           WASTE_BATTERIES_SUBMIT_FRONTEND_TAG: ${{ inputs.waste-batteries-submit-frontend-tag }}
           WASTE_BATTERIES_OBLIGATIONS_FE_TAG: ${{ inputs.waste-batteries-obligations-fe-tag }}
@@ -207,6 +216,17 @@ jobs:
           ref: ${{ fromJSON(steps.resolve.outputs.branches)['waste-batteries-obligations-be'] }}
           path: services/waste-batteries-obligations-be
 
+      # The admin panel needs its development image (see compose.build.yml), so
+      # this repo's own runs always build it, from main unless a Depends-On line
+      # or the input names a branch.
+      - name: Check out waste-batteries-admin-panel-fe
+        if: github.repository == 'DEFRA/batteries-journey-tests' || fromJSON(steps.resolve.outputs.branches)['waste-batteries-admin-panel-fe']
+        uses: actions/checkout@v4
+        with:
+          repository: DEFRA/waste-batteries-admin-panel-fe
+          ref: ${{ fromJSON(steps.resolve.outputs.branches)['waste-batteries-admin-panel-fe'] || 'main' }}
+          path: services/waste-batteries-admin-panel-fe
+
       - name: Build services from branches
         if: steps.resolve.outputs.branches != '{}'
         env:
@@ -220,6 +240,13 @@ jobs:
             echo "${var}_TAG=local" >> "$GITHUB_ENV"
           done
 
+      - name: Build the admin panel
+        if: github.repository == 'DEFRA/batteries-journey-tests' && !fromJSON(steps.resolve.outputs.branches)['waste-batteries-admin-panel-fe']
+        run: |
+          export WASTE_BATTERIES_ADMIN_PANEL_FE_PATH=./services/waste-batteries-admin-panel-fe
+          docker compose -f compose.yml -f compose.build.yml build waste-batteries-admin-panel-fe
+          echo "WASTE_BATTERIES_ADMIN_PANEL_FE_TAG=local" >> "$GITHUB_ENV"
+
       - name: Run journey tests
         uses: ./
         with:
@@ -232,5 +259,6 @@ jobs:
           # Only this repo's own runs include the admin panel. A service repo
           # calling this workflow keeps the stack it had.
           admin-panel: ${{ github.repository == 'DEFRA/batteries-journey-tests' }}
+          waste-batteries-admin-panel-fe-tag: ${{ env.WASTE_BATTERIES_ADMIN_PANEL_FE_TAG || 'latest' }}
           browser: ${{ inputs.browser || 'chromium' }}
           profile: ${{ inputs.profile }}

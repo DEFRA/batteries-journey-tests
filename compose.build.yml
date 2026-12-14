@@ -45,3 +45,12 @@ services:
     image: defradigital/waste-batteries-obligations-be:local
     build:
       context: ${WASTE_BATTERIES_OBLIGATIONS_BE_PATH:-../waste-batteries-obligations-be}
+
+  # The published image is the production build, which refuses the plain http
+  # Entra stub and has no dev dependencies, so the admin panel is built from
+  # its development stage.
+  waste-batteries-admin-panel-fe:
+    image: defradigital/waste-batteries-admin-panel-fe:local
+    build:
+      context: ${WASTE_BATTERIES_ADMIN_PANEL_FE_PATH:-../waste-batteries-admin-panel-fe}
+      target: development
