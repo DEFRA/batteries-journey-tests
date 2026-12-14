@@ -102,8 +102,18 @@ export const defraId = {
 
 // Entra ID test account for the admin panel sign-in journey. Set both in the
 // environment (or the CDP Portal secrets); they are never kept in the repo.
-// Without them the sign-in test skips itself.
-export const adminCredentials = {
-  username: process.env.ADMIN_TEST_USERNAME,
-  password: process.env.ADMIN_TEST_PASSWORD
-}
+// Without them the sign-in test skips itself. In the Compose stack (github
+// mode) the admin panel signs in against a stub that accepts any user, so a
+// fixed name stands in and the password is not used.
+export const adminCredentials =
+  runMode === 'github'
+    ? { username: 'e2e.admin@defra.onmicrosoft.com', password: 'not-used' }
+    : {
+        username: process.env.ADMIN_TEST_USERNAME,
+        password: process.env.ADMIN_TEST_PASSWORD
+      }
+
+// True when the Compose stack was started with the admin profile, which adds
+// the admin panel and its Entra stub (see compose.yml).
+export const adminStack =
+  runMode === 'github' && process.env.ADMIN_STACK === 'true'

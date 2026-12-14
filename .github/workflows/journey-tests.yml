@@ -229,5 +229,8 @@ jobs:
           waste-batteries-reg-backend-tag: ${{ env.WASTE_BATTERIES_REG_BACKEND_TAG || inputs.waste-batteries-reg-backend-tag || 'latest' }}
           waste-batteries-submit-backend-tag: ${{ env.WASTE_BATTERIES_SUBMIT_BACKEND_TAG || inputs.waste-batteries-submit-backend-tag || 'latest' }}
           waste-batteries-obligations-be-tag: ${{ env.WASTE_BATTERIES_OBLIGATIONS_BE_TAG || inputs.waste-batteries-obligations-be-tag || 'latest' }}
+          # Only this repo's own runs include the admin panel. A service repo
+          # calling this workflow keeps the stack it had.
+          admin-panel: ${{ github.repository == 'DEFRA/batteries-journey-tests' }}
           browser: ${{ inputs.browser || 'chromium' }}
           profile: ${{ inputs.profile }}

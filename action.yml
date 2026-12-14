@@ -34,6 +34,14 @@ inputs:
     description: Image tag for waste-batteries-obligations-be (WASTE_BATTERIES_OBLIGATIONS_BE_TAG)
     required: false
     default: latest
+  waste-batteries-admin-panel-fe-tag:
+    description: Image tag for waste-batteries-admin-panel-fe (WASTE_BATTERIES_ADMIN_PANEL_FE_TAG). Used only when admin-panel is true
+    required: false
+    default: latest
+  admin-panel:
+    description: Start the admin panel and its Entra stub (compose profile "admin") and run the admin panel specs. Off by default so a service repo's run is unchanged
+    required: false
+    default: 'false'
   browser:
     description: chromium, firefox or webkit
     required: false
@@ -87,12 +95,16 @@ runs:
         WASTE_BATTERIES_REG_BACKEND_TAG: ${{ inputs.waste-batteries-reg-backend-tag }}
         WASTE_BATTERIES_SUBMIT_BACKEND_TAG: ${{ inputs.waste-batteries-submit-backend-tag }}
         WASTE_BATTERIES_OBLIGATIONS_BE_TAG: ${{ inputs.waste-batteries-obligations-be-tag }}
+        WASTE_BATTERIES_ADMIN_PANEL_FE_TAG: ${{ inputs.waste-batteries-admin-panel-fe-tag }}
+        ADMIN_PANEL: ${{ inputs.admin-panel }}
       run: |
+        profile=()
+        if [ "$ADMIN_PANEL" = "true" ]; then profile=(--profile admin); fi
         # Images built on the runner (tag "local") are not in the registry, so
         # their pull fails and the local image is used.
-        docker compose pull --quiet --ignore-pull-failures
-        docker compose up --wait --wait-timeout 300 -d
-        docker compose images
+        docker compose "${profile[@]}" pull --quiet --ignore-pull-failures
+        docker compose "${profile[@]}" up --wait --wait-timeout 300 -d
+        docker compose "${profile[@]}" images
 
     - name: Run Playwright tests
       shell: bash
@@ -100,13 +112,19 @@ runs:
       env:
         BROWSER: ${{ inputs.browser }}
         PROFILE: ${{ inputs.profile }}
+        ADMIN_STACK: ${{ inputs.admin-panel }}
       run: npm run test:github
 
     - name: Collect Docker Compose logs
       if: always()
       shell: bash
       working-directory: ${{ steps.action.outputs.dir }}
-      run: docker compose logs > compose-logs.txt
+      env:
+        ADMIN_PANEL: ${{ inputs.admin-panel }}
+      run: |
+        profile=()
+        if [ "$ADMIN_PANEL" = "true" ]; then profile=(--profile admin); fi
+        docker compose "${profile[@]}" logs > compose-logs.txt
 
     - name: Upload Playwright report
       if: always()
