@@ -36,7 +36,7 @@ class EntraLoginPage {
     await this.page.getByLabel('ID token claims (JSON)').fill(
       JSON.stringify({
         oid: '00000000-0000-0000-0000-0000000000e2',
-        name: 'Journey Admin',
+        name: 'BATTERIES AUTOTEST (Defra)',
         preferred_username: username,
         roles: ['admin'],
         scp: 'Obligations.Read'

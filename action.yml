@@ -106,6 +106,13 @@ runs:
         docker compose "${profile[@]}" up --wait --wait-timeout 300 -d
         docker compose "${profile[@]}" images
 
+    # The Defra ID stub signs tokens with the host the caller used, and the
+    # backends only accept its own name, so the API calls use that name too.
+    - name: Map the Defra ID stub name to this machine
+      if: inputs.admin-panel == 'true'
+      shell: bash
+      run: echo "127.0.0.1 cdp-defra-id-stub" | sudo tee -a /etc/hosts
+
     - name: Run Playwright tests
       shell: bash
       working-directory: ${{ steps.action.outputs.dir }}
@@ -113,6 +120,7 @@ runs:
         BROWSER: ${{ inputs.browser }}
         PROFILE: ${{ inputs.profile }}
         ADMIN_STACK: ${{ inputs.admin-panel }}
+        DEFRA_ID_STUB_URL: ${{ inputs.admin-panel == 'true' && 'http://cdp-defra-id-stub:3200' || '' }}
       run: npm run test:github
 
     - name: Collect Docker Compose logs
