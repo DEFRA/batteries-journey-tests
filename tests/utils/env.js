@@ -94,7 +94,7 @@ export const defraId = {
   url:
     runMode === 'e2e'
       ? cdpUrl('cdp-defra-id-stub')
-      : (process.env.DEFRA_ID_STUB_URL ?? 'http://localhost:3200'),
+      : process.env.DEFRA_ID_STUB_URL || 'http://localhost:3200',
   clientId: '63983fc2-cfff-45bb-8ec2-959e21062b9a',
   clientSecret: process.env.DEFRA_ID_CLIENT_SECRET ?? 'test_value',
   user: process.env.DEFRA_ID_USER ?? 'batteries-journey-autotests@example.com'
