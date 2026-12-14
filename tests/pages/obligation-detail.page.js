@@ -77,8 +77,8 @@ class ObligationDetailPage extends Page {
    * for each year in the window. A year the API flags as an estimate (the
    * compliance year, when it has fewer than four quarters) has a "reported"
    * row and an "(estimated)" row, and the estimate line appears. Any other
-   * year is one row. The wording of "reported" is under discussion, so only
-   * the word is checked.
+   * year is one row. The reported row's label counts the quarters, for example
+   * "2026 (2 quarters reported)"; only the word "reported" is checked here.
    */
   async expectShows(calculation) {
     await expect(

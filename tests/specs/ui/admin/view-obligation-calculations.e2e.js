@@ -254,7 +254,7 @@ test.describe('View obligation calculations', () => {
 
       await expect(obligationDetailPage.obligation('0.000')).toBeVisible()
       await obligationDetailPage.expectYearRow(
-        `${year} (Q1, Q2, Q3 reported)`,
+        `${year} (3 quarters reported)`,
         '0.000'
       )
       await obligationDetailPage.expectYearRow(`${year} (estimated)`, '0.000')
@@ -306,12 +306,11 @@ test.describe('View obligation calculations', () => {
     }
   )
 
-  // Scenario 29 in EB327-scenarios.md. Q2 and Q3 were submitted, but the page
-  // builds its label by counting up from Q1 and says "Q1, Q2 reported". The
-  // team is deciding how to word this. When it is decided, this test is
-  // expected to fail, and the label below is the line to change.
+  // Scenario 29 in EB327-scenarios.md. Q2 and Q3 were submitted. The page no
+  // longer names the quarters (which counted up from Q1 and said "Q1, Q2"),
+  // so the label says how many quarters were reported.
   test(
-    'Should label a year with only Q2 and Q3 submitted as Q1, Q2 reported (wording under discussion)',
+    'Should label a year with only Q2 and Q3 submitted by how many quarters were reported',
     { tag: ['@ui', '@obligations'] },
     async ({ request, accessToken, obligationDetailPage }) => {
       const schemeOrgId = objectId()
@@ -326,7 +325,7 @@ test.describe('View obligation calculations', () => {
       // 10 + 20 = 30 submitted, annualised to 30 × 4 ÷ 2 = 60.
       await expect(obligationDetailPage.obligation('27.000')).toBeVisible()
       await obligationDetailPage.expectYearRow(
-        `${year} (Q1, Q2 reported)`,
+        `${year} (2 quarters reported)`,
         '30.000'
       )
       await obligationDetailPage.expectYearRow(`${year} (estimated)`, '60.000')
