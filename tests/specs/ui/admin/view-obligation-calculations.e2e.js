@@ -1,5 +1,5 @@
 import { test, expect } from '#fixtures/index.js'
-import { adminCredentials } from '#utils/env.js'
+import { adminCredentials, runMode } from '#utils/env.js'
 import { list } from '#utils/pom-submissions.js'
 import {
   forYear,
@@ -42,6 +42,17 @@ const schemes = [
   },
   { name: 'Valpak Ltd', id: '000000000000000000000004' }
 ]
+
+// The Compose stack in CI (github mode) has the POM event consumer switched
+// off, so nothing there calculates by itself and a submission never produces a
+// calculation. Tests that wait for one run against a deployed environment.
+function skipWithoutAutoCalculation() {
+  // eslint-disable-next-line playwright/no-skipped-test -- the Compose stack does not calculate
+  test.skip(
+    runMode === 'github',
+    'The Compose stack does not calculate by itself: run against a deployed environment (RUN_MODE=e2e)'
+  )
+}
 
 // One row per quarter, each with the same tonnage.
 const quarters = (year, tonnes, which = [1, 2, 3, 4]) =>
@@ -102,6 +113,8 @@ test.describe('View obligation calculations', () => {
       obligationsPage,
       obligationDetailPage
     }) => {
+      skipWithoutAutoCalculation()
+
       // BatteryBack is one of the four listed schemes. The calculation is read
       // from the API (and made first if nothing is stored), then the page is
       // checked against it.
@@ -216,6 +229,8 @@ test.describe('View obligation calculations', () => {
     'Should show 0.000 tonnes when every quarter was submitted as zero',
     { tag: ['@ui', '@obligations'] },
     async ({ page, request, accessToken, obligationDetailPage }) => {
+      skipWithoutAutoCalculation()
+
       const schemeOrgId = objectId()
       await seedPom(request, accessToken, schemeOrgId, quarters(year, 0))
       await waitForCalculation(
@@ -249,6 +264,8 @@ test.describe('View obligation calculations', () => {
     'Should show a reported row and an estimated row when only some quarters were submitted as zero',
     { tag: ['@ui', '@obligations'] },
     async ({ request, accessToken, obligationDetailPage }) => {
+      skipWithoutAutoCalculation()
+
       const schemeOrgId = objectId()
       await seedPom(
         request,
@@ -293,6 +310,8 @@ test.describe('View obligation calculations', () => {
     'Should average three years of data when the compliance year has all four quarters',
     { tag: ['@ui', '@obligations'] },
     async ({ request, accessToken, obligationDetailPage }) => {
+      skipWithoutAutoCalculation()
+
       const schemeOrgId = objectId()
       await seedPom(request, accessToken, schemeOrgId, [
         ...quarters(yearBefore, 10),
@@ -334,6 +353,8 @@ test.describe('View obligation calculations', () => {
     'Should label a year with only Q2 and Q3 submitted by how many quarters were reported',
     { tag: ['@ui', '@obligations'] },
     async ({ request, accessToken, obligationDetailPage }) => {
+      skipWithoutAutoCalculation()
+
       const schemeOrgId = objectId()
       await seedPom(request, accessToken, schemeOrgId, [
         { year, quarter: 2, tonnes: 10 },
@@ -368,6 +389,8 @@ test.describe('View obligation calculations', () => {
     'Should show only the current version after a recalculation',
     { tag: ['@ui', '@obligations'] },
     async ({ request, accessToken, obligationDetailPage }) => {
+      skipWithoutAutoCalculation()
+
       const schemeOrgId = objectId()
       await seedPom(request, accessToken, schemeOrgId, [
         { year, quarter: 1, tonnes: 10 },
