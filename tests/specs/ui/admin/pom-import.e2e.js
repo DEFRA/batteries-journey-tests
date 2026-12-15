@@ -233,7 +233,9 @@ test.describe('Import an NPWD POM workbook', () => {
     async ({ pomImportPage }) => {
       await pomImportPage.upload({
         name: 'not-a-workbook.xlsx',
-        mimeType: 'text/plain',
+        // A browser labels a file by its extension, so this is what it would send
+        mimeType:
+          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         buffer: Buffer.from('This is plain text, not a workbook.')
       })
 
