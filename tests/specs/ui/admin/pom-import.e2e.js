@@ -65,6 +65,19 @@ test.describe('Import an NPWD POM workbook', () => {
   )
 
   test(
+    'Should use the singular for a workbook with one submission',
+    { tag: ['@ui', '@pom-import'] },
+    async ({ pomImportPage }) => {
+      await pomImportPage.upload(workbook('handmade-one-row.xlsx'))
+
+      await expect(pomImportPage.resultHeading('1 submission')).toBeVisible()
+      await expect(pomImportPage.resultHeading('1 submissions')).toBeHidden()
+      await expect(pomImportPage.submissions).toContainText('Harbour Cells Ltd')
+      await expect(pomImportPage.submissions).toContainText('"12.500"')
+    }
+  )
+
+  test(
     'Should list every row error against its row and show no submissions',
     { tag: ['@ui', '@pom-import'] },
     async ({ pomImportPage }) => {
