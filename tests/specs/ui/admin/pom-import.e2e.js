@@ -194,6 +194,27 @@ test.describe('Import an NPWD POM workbook', () => {
   )
 
   test(
+    'Should report only the file error when a row also has an error',
+    { tag: ['@ui', '@pom-import'] },
+    async ({ pomImportPage }) => {
+      // "Other Tonnes" is missing, and the one row has quarter 5. The file is
+      // rejected before any row is checked, so only the column is reported.
+      await pomImportPage.upload(
+        workbook('handmade-missing-column-and-bad-row.xlsx')
+      )
+
+      await expect(pomImportPage.resultHeading('1 error')).toBeVisible()
+      await expect(pomImportPage.errorTable).toContainText(
+        'Column "Other Tonnes" is missing'
+      )
+      await expect(pomImportPage.errorTable).not.toContainText(
+        'Quarter must be Q1, Q2, Q3 or Q4'
+      )
+      await expect(pomImportPage.submissions).toBeHidden()
+    }
+  )
+
+  test(
     'Should name the column the NPWD template lacks',
     { tag: ['@ui', '@pom-import'] },
     async ({ pomImportPage }) => {
