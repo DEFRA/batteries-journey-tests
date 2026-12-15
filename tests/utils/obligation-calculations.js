@@ -120,6 +120,41 @@ export async function calculated(request, accessToken, schemeOrgId, onYear) {
   return body
 }
 
+/**
+ * The service calculates by itself once POM is submitted, a few seconds later.
+ * Polls the stored calculations until the current version for the year
+ * satisfies `ready`, then returns it. `ready` matters because each submission
+ * can produce a version, so the first one to appear may not have all the POM.
+ */
+export async function waitForCalculation(
+  request,
+  accessToken,
+  schemeOrgId,
+  onYear,
+  ready = () => true
+) {
+  let versions = []
+  await expect
+    .poll(
+      async () => {
+        const { body } = await retrieve(request, accessToken, {
+          compliancePeriodYear: onYear,
+          schemeOrgId
+        })
+        versions = body ?? []
+        const current = versions.find((version) => version.isCurrent)
+        return Boolean(current) && ready(current, versions)
+      },
+      {
+        message: `a calculation for ${onYear} to appear for scheme ${schemeOrgId}`,
+        timeout: 90_000,
+        intervals: [2_000, 3_000, 5_000]
+      }
+    )
+    .toBe(true)
+  return versions
+}
+
 // The stored version for one compliance year, from a calculate response.
 export const forYear = (versions, onYear) =>
   versions.find((version) => version.compliancePeriodYear === onYear)

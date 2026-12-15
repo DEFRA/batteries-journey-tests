@@ -2,13 +2,13 @@ import { test, expect } from '#fixtures/index.js'
 import { adminCredentials } from '#utils/env.js'
 import { list } from '#utils/pom-submissions.js'
 import {
-  calculated,
   forYear,
   lineFor,
   objectId,
   previousYear,
   retrieve,
   seedPom,
+  waitForCalculation,
   year,
   yearBefore
 } from '#utils/obligation-calculations.js'
@@ -25,8 +25,9 @@ import { tonnes } from '#pages/obligation-detail.page.js'
 //    nothing is calculated yet (see ensureCalculation), and data is never
 //    deleted, so once it exists it stays.
 // 2. What the detail page shows. Each test makes its own scheme (the page
-//    takes any scheme id), puts POM into the submit service, calculates through
-//    the obligations API, and opens /obligations/{year}/{schemeOrgId}. Nothing
+//    takes any scheme id), puts POM into the submit service, waits for the
+//    obligations service to calculate by itself (a few seconds), and opens
+//    /obligations/{year}/{schemeOrgId}. Nothing
 //    is shared between tests, and the four listed schemes are left alone.
 //
 // Needs the backends (CDP_API_KEY outside CDP) and an Entra test account
@@ -48,8 +49,9 @@ const quarters = (year, tonnes, which = [1, 2, 3, 4]) =>
 
 // The current calculation the API holds for a listed scheme and year. When there
 // is none, it is made: four quarters are submitted if nothing was submitted for
-// the year, then the year is calculated. Submissions and calculations are never
-// removed, so this happens once and later runs only read.
+// the year, then the calculation is awaited, as the service makes it by itself.
+// Submissions and calculations are never removed, so this happens once and
+// later runs only read.
 async function ensureCalculation(request, accessToken, scheme, year) {
   const current = async () => {
     const { body } = await retrieve(request, accessToken, {
@@ -68,7 +70,7 @@ async function ensureCalculation(request, accessToken, scheme, year) {
   if (submitted.items.length === 0) {
     await seedPom(request, accessToken, scheme.id, quarters(year, 10))
   }
-  await calculated(request, accessToken, scheme.id, year)
+  await waitForCalculation(request, accessToken, scheme.id, year)
   return current()
 }
 
@@ -111,7 +113,7 @@ test.describe('View obligation calculations', () => {
       )
       expect(
         current,
-        `BatteryBack ${year} has no calculation even after submitting and calculating`
+        `BatteryBack ${year} has no calculation even after submitting`
       ).toBeDefined()
 
       await adminHomePage.viewObligationLink.click()
@@ -216,7 +218,13 @@ test.describe('View obligation calculations', () => {
     async ({ page, request, accessToken, obligationDetailPage }) => {
       const schemeOrgId = objectId()
       await seedPom(request, accessToken, schemeOrgId, quarters(year, 0))
-      await calculated(request, accessToken, schemeOrgId, year)
+      await waitForCalculation(
+        request,
+        accessToken,
+        schemeOrgId,
+        year,
+        (current) => lineFor(current, year)?.quartersOfData === 4
+      )
 
       await obligationDetailPage.open(year, schemeOrgId)
 
@@ -248,7 +256,13 @@ test.describe('View obligation calculations', () => {
         schemeOrgId,
         quarters(year, 0, [1, 2, 3])
       )
-      await calculated(request, accessToken, schemeOrgId, year)
+      await waitForCalculation(
+        request,
+        accessToken,
+        schemeOrgId,
+        year,
+        (current) => lineFor(current, year)?.quartersOfData === 3
+      )
 
       await obligationDetailPage.open(year, schemeOrgId)
 
@@ -283,25 +297,32 @@ test.describe('View obligation calculations', () => {
       await seedPom(request, accessToken, schemeOrgId, [
         ...quarters(yearBefore, 10),
         ...quarters(previousYear, 20),
-        ...quarters(year, 30)
+        // Four quarters of 249,999.75: the year totals 999,999 tonnes, the
+        // largest whole-tonne figure with six digits.
+        ...quarters(year, 249999.75)
       ])
-      // Calculating the earliest year also stores the later ones, which have
-      // their own data.
-      await calculated(request, accessToken, schemeOrgId, yearBefore)
+      await waitForCalculation(
+        request,
+        accessToken,
+        schemeOrgId,
+        year,
+        (current) =>
+          Math.abs(Number(current.obligationTonnes) - 150017.85) < 0.001
+      )
 
       await obligationDetailPage.open(year, schemeOrgId)
 
       await expect(obligationDetailPage.pageHeading).toHaveText(
         `${year} indicative obligation`
       )
-      await expect(obligationDetailPage.obligation('36.000')).toBeVisible()
+      await expect(obligationDetailPage.obligation('150,017.850')).toBeVisible()
       await obligationDetailPage.expectYearRow(String(yearBefore), '40.000')
       await obligationDetailPage.expectYearRow(String(previousYear), '80.000')
-      await obligationDetailPage.expectYearRow(String(year), '120.000')
+      await obligationDetailPage.expectYearRow(String(year), '999,999.000')
       await expect(obligationDetailPage.estimateNote).toBeHidden()
       await obligationDetailPage.expectCalculation({
-        average: '(40.000 + 80.000 + 120.000) ÷ 3 = 80.000 tonnes',
-        obligation: '80.000 × 45% = 36.000 tonnes'
+        average: '(40.000 + 80.000 + 999,999.000) ÷ 3 = 333,373.000 tonnes',
+        obligation: '333,373.000 × 45% = 150,017.850 tonnes'
       })
     }
   )
@@ -318,7 +339,13 @@ test.describe('View obligation calculations', () => {
         { year, quarter: 2, tonnes: 10 },
         { year, quarter: 3, tonnes: 20 }
       ])
-      await calculated(request, accessToken, schemeOrgId, year)
+      await waitForCalculation(
+        request,
+        accessToken,
+        schemeOrgId,
+        year,
+        (current) => lineFor(current, year)?.quartersOfData === 2
+      )
 
       await obligationDetailPage.open(year, schemeOrgId)
 
@@ -347,27 +374,41 @@ test.describe('View obligation calculations', () => {
         { year, quarter: 2, tonnes: 10 },
         { year, quarter: 3, tonnes: 30 }
       ])
-      await calculated(request, accessToken, schemeOrgId, year)
-      // A fourth quarter arrives and the year is calculated again.
+      await waitForCalculation(
+        request,
+        accessToken,
+        schemeOrgId,
+        year,
+        (current) => lineFor(current, year)?.quartersOfData === 3
+      )
+      // A fourth quarter arrives and the service calculates the year again.
       await seedPom(request, accessToken, schemeOrgId, [
         { year, quarter: 4, tonnes: 10 }
       ])
-      await calculated(request, accessToken, schemeOrgId, year)
-      const { body } = await retrieve(request, accessToken, {
-        compliancePeriodYear: year,
-        schemeOrgId
-      })
-      const current = body.find((version) => version.isCurrent)
-      const superseded = body.filter((version) => !version.isCurrent)
-      expect(body).toHaveLength(2)
-      expect(superseded[0].obligationTonnes).not.toBe(current.obligationTonnes)
+      const versions = await waitForCalculation(
+        request,
+        accessToken,
+        schemeOrgId,
+        year,
+        (current, all) =>
+          lineFor(current, year)?.quartersOfData === 4 && all.length > 1
+      )
+      const current = versions.find((version) => version.isCurrent)
+      const superseded = versions.filter(
+        (version) =>
+          !version.isCurrent &&
+          version.obligationTonnes !== current.obligationTonnes
+      )
+      expect(superseded.length).toBeGreaterThan(0)
 
       await obligationDetailPage.open(year, schemeOrgId)
 
       await obligationDetailPage.expectShows(current)
-      await expect(
-        obligationDetailPage.obligation(tonnes(superseded[0].obligationTonnes))
-      ).toBeHidden()
+      for (const old of superseded) {
+        await expect(
+          obligationDetailPage.obligation(tonnes(old.obligationTonnes))
+        ).toBeHidden()
+      }
     }
   )
 
