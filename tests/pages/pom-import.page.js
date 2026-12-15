@@ -35,6 +35,16 @@ class PomImportPage extends Page {
     return this.page.getByRole('table')
   }
 
+  // The error table's row(s) for one Excel row number (a row can have several errors).
+  errorRowsFor(excelRow) {
+    return this.errorTable.getByRole('row').filter({
+      has: this.page.getByRole('cell', {
+        name: String(excelRow),
+        exact: true
+      })
+    })
+  }
+
   resultHeading(text) {
     return this.page.getByRole('heading', { name: text })
   }

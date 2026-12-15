@@ -65,7 +65,7 @@ test.describe('Import an NPWD POM workbook', () => {
   )
 
   test(
-    'Should list every row error and no submissions',
+    'Should list every row error against its row and show no submissions',
     { tag: ['@ui', '@pom-import'] },
     async ({ pomImportPage }) => {
       await pomImportPage.upload(workbook('handmade-row-errors.xlsx'))
@@ -74,18 +74,37 @@ test.describe('Import an NPWD POM workbook', () => {
       // valid, but one error means nothing is accepted.
       await expect(pomImportPage.resultHeading('13 errors')).toBeVisible()
       await expect(pomImportPage.submissions).toBeHidden()
-      await expect(pomImportPage.errorTable).toContainText(
-        'BPRN, year and quarter already used on row 4'
+      await expect(pomImportPage.errorRowsFor(4)).toHaveCount(0)
+
+      const tonnesError =
+        'Lead Acid Tonnes must be a number of 0 or more with up to 3 decimal places'
+      const expected = [
+        [5, 'BPRN is missing'],
+        [6, 'BPRN, year and quarter already used on row 4'],
+        [7, tonnesError], // "abc"
+        [8, tonnesError], // -1.5
+        [9, tonnesError], // 1.2345, four decimal places
+        [10, 'Scheme name "Acme Recycling" is not recognised'],
+        [11, 'Company Name is missing'],
+        [12, 'Quarter must be Q1, Q2, Q3 or Q4'],
+        [14, 'Scheme Reference Number is missing']
+      ]
+      for (const [row, message] of expected) {
+        await expect(pomImportPage.errorRowsFor(row)).toHaveCount(1)
+        await expect(pomImportPage.errorRowsFor(row)).toContainText(message)
+      }
+
+      // Row 13 has every kind of fault at once, and all four are reported.
+      const row13 = pomImportPage.errorRowsFor(13)
+      await expect(row13).toHaveCount(4)
+      await expect(row13.filter({ hasText: 'is not recognised' })).toHaveCount(
+        1
       )
-      await expect(pomImportPage.errorTable).toContainText(
-        'Scheme name "Acme Recycling" is not recognised'
-      )
-      await expect(pomImportPage.errorTable).toContainText(
-        'Quarter must be Q1, Q2, Q3 or Q4'
-      )
-      await expect(pomImportPage.errorTable).toContainText(
-        'Reporting Year must be a 4 digit year'
-      )
+      await expect(row13.filter({ hasText: 'BPRN is missing' })).toHaveCount(1)
+      await expect(
+        row13.filter({ hasText: 'Reporting Year must be a 4 digit year' })
+      ).toHaveCount(1)
+      await expect(row13.filter({ hasText: tonnesError })).toHaveCount(1)
     }
   )
 
