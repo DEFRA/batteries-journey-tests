@@ -163,6 +163,23 @@ test.describe('Import an NPWD POM workbook', () => {
   )
 
   test(
+    'Should report one error for each missing column',
+    { tag: ['@ui', '@pom-import'] },
+    async ({ pomImportPage }) => {
+      await pomImportPage.upload(workbook('handmade-two-missing-columns.xlsx'))
+
+      await expect(pomImportPage.resultHeading('2 errors')).toBeVisible()
+      await expect(pomImportPage.errorTable).toContainText(
+        'Column "Other Tonnes" is missing'
+      )
+      await expect(pomImportPage.errorTable).toContainText(
+        'Column "Scheme Reference Number" is missing'
+      )
+      await expect(pomImportPage.submissions).toBeHidden()
+    }
+  )
+
+  test(
     'Should name the column the NPWD template lacks',
     { tag: ['@ui', '@pom-import'] },
     async ({ pomImportPage }) => {
