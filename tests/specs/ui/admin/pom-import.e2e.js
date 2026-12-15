@@ -1,0 +1,180 @@
+import { fileURLToPath } from 'node:url'
+
+import { test, expect } from '#fixtures/index.js'
+import { adminCredentials, frontendUrls } from '#utils/env.js'
+
+// The workbooks are made by the admin panel's e2e/fixtures/make-fixtures.py.
+const workbook = (name) =>
+  fileURLToPath(new URL(`../../../fixtures/${name}`, import.meta.url))
+
+const pageHeading = 'Import an NPWD POM spreadsheet'
+
+// The regulator uploads an NPWD workbook on the temporary /pom-import page
+// (EB-382, EB-544). The page shows what would be submitted, or what is wrong
+// with the file. Nothing is saved, so no test changes data. Needs an Entra
+// test account (ADMIN_TEST_USERNAME, ADMIN_TEST_PASSWORD).
+test.describe('Import an NPWD POM workbook', () => {
+  test.beforeEach(async ({ adminHomePage, entraLoginPage, pomImportPage }) => {
+    // eslint-disable-next-line playwright/no-skipped-test -- needs a real Entra test account
+    test.skip(
+      !adminCredentials.username || !adminCredentials.password,
+      'Set ADMIN_TEST_USERNAME and ADMIN_TEST_PASSWORD to use the POM import page'
+    )
+
+    await adminHomePage.open()
+    await adminHomePage.signInLink.click()
+    await entraLoginPage.signIn(
+      adminCredentials.username,
+      adminCredentials.password
+    )
+    await expect(adminHomePage.signOutLink).toBeVisible()
+
+    await pomImportPage.open()
+    await expect(pomImportPage.resultHeading(pageHeading)).toBeVisible()
+  })
+
+  test(
+    'Should list the submissions in a valid workbook',
+    { tag: ['@ui', '@pom-import'] },
+    async ({ pomImportPage }) => {
+      await pomImportPage.upload(workbook('handmade-valid.xlsx'))
+
+      // 8 data rows, one with every tonnage blank, so 7 submissions.
+      await expect(pomImportPage.resultHeading('7 submissions')).toBeVisible()
+      await expect(pomImportPage.resultHeading(/error/)).toBeHidden()
+
+      // Every member with tonnes is listed, and the all-blank row is not.
+      await expect(pomImportPage.submissions).toContainText('Harbour Cells Ltd')
+      await expect(pomImportPage.submissions).toContainText(
+        'Northgate Power plc'
+      )
+      await expect(pomImportPage.submissions).toContainText(
+        'Quayside Batteries'
+      )
+      await expect(pomImportPage.submissions).not.toContainText(
+        'Empty Quarter Ltd'
+      )
+
+      // Tonnes are written with three decimals, whatever the cell held:
+      // 12.5, a blank cell, 11 and the text "3.250".
+      await expect(pomImportPage.submissions).toContainText('"12.500"')
+      await expect(pomImportPage.submissions).toContainText('"0.000"')
+      await expect(pomImportPage.submissions).toContainText('"11.000"')
+      await expect(pomImportPage.submissions).toContainText('"3.250"')
+    }
+  )
+
+  test(
+    'Should list every row error and no submissions',
+    { tag: ['@ui', '@pom-import'] },
+    async ({ pomImportPage }) => {
+      await pomImportPage.upload(workbook('handmade-row-errors.xlsx'))
+
+      // Rows 5 to 12 and 14 have one error each and row 13 has four. Row 4 is
+      // valid, but one error means nothing is accepted.
+      await expect(pomImportPage.resultHeading('13 errors')).toBeVisible()
+      await expect(pomImportPage.submissions).toBeHidden()
+      await expect(pomImportPage.errorTable).toContainText(
+        'BPRN, year and quarter already used on row 4'
+      )
+      await expect(pomImportPage.errorTable).toContainText(
+        'Scheme name "Acme Recycling" is not recognised'
+      )
+      await expect(pomImportPage.errorTable).toContainText(
+        'Quarter must be Q1, Q2, Q3 or Q4'
+      )
+      await expect(pomImportPage.errorTable).toContainText(
+        'Reporting Year must be a 4 digit year'
+      )
+    }
+  )
+
+  test(
+    'Should ask for a spreadsheet when none is chosen',
+    { tag: ['@ui', '@pom-import'] },
+    async ({ pomImportPage }) => {
+      await pomImportPage.uploadButton.click()
+
+      await expect(pomImportPage.errorSummary).toBeVisible()
+      await expect(
+        pomImportPage.errorLink('Select a spreadsheet')
+      ).toBeVisible()
+      await expect(pomImportPage.submissions).toBeHidden()
+    }
+  )
+
+  test(
+    'Should reject a workbook with no rows with tonnes',
+    { tag: ['@ui', '@pom-import'] },
+    async ({ pomImportPage }) => {
+      await pomImportPage.upload(workbook('handmade-headers-only.xlsx'))
+
+      await expect(pomImportPage.resultHeading('1 error')).toBeVisible()
+      await expect(pomImportPage.errorTable).toContainText(
+        'The spreadsheet has no rows with tonnes'
+      )
+    }
+  )
+
+  test(
+    'Should name a column that is missing',
+    { tag: ['@ui', '@pom-import'] },
+    async ({ pomImportPage }) => {
+      await pomImportPage.upload(workbook('handmade-missing-column.xlsx'))
+
+      await expect(pomImportPage.resultHeading('1 error')).toBeVisible()
+      await expect(pomImportPage.errorTable).toContainText(
+        'Column "Other Tonnes" is missing'
+      )
+      await expect(pomImportPage.submissions).toBeHidden()
+    }
+  )
+
+  test(
+    'Should name the column the NPWD template lacks',
+    { tag: ['@ui', '@pom-import'] },
+    async ({ pomImportPage }) => {
+      // The template as NPWD sent it has no "Scheme Reference Number".
+      await pomImportPage.upload(workbook('npwd-template-headers-only.xlsx'))
+
+      await expect(pomImportPage.errorTable).toContainText(
+        'Column "Scheme Reference Number" is missing'
+      )
+    }
+  )
+
+  test(
+    'Should reject a file that is not an Excel workbook',
+    { tag: ['@ui', '@pom-import'] },
+    async ({ pomImportPage }) => {
+      await pomImportPage.upload({
+        name: 'not-a-workbook.xlsx',
+        mimeType: 'text/plain',
+        buffer: Buffer.from('This is plain text, not a workbook.')
+      })
+
+      await expect(pomImportPage.errorTable).toContainText(
+        'The file must be an Excel .xlsx spreadsheet'
+      )
+      await expect(pomImportPage.submissions).toBeHidden()
+    }
+  )
+})
+
+test.describe('Import an NPWD POM workbook when signed out', () => {
+  test(
+    'Should send a signed-out visitor to sign in',
+    { tag: ['@ui', '@pom-import', '@auth'] },
+    async ({ page, pomImportPage }) => {
+      await pomImportPage.open()
+
+      // Away from the admin panel, to the Entra sign-in, with no upload form.
+      await expect(page).not.toHaveURL(
+        new RegExp(
+          `^${frontendUrls.admin.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`
+        )
+      )
+      await expect(pomImportPage.fileInput).toBeHidden()
+    }
+  )
+})
