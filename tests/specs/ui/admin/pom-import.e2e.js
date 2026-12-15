@@ -136,6 +136,20 @@ test.describe('Import an NPWD POM workbook', () => {
   )
 
   test(
+    'Should ask for a spreadsheet when the file is empty',
+    { tag: ['@ui', '@pom-import'] },
+    async ({ pomImportPage }) => {
+      // A file with no bytes at all, which is not a workbook with no rows.
+      await pomImportPage.upload(workbook('empty-file.xlsx'))
+
+      await expect(
+        pomImportPage.errorLink('Select a spreadsheet')
+      ).toBeVisible()
+      await expect(pomImportPage.submissions).toBeHidden()
+    }
+  )
+
+  test(
     'Should reject a workbook with no rows with tonnes',
     { tag: ['@ui', '@pom-import'] },
     async ({ pomImportPage }) => {
