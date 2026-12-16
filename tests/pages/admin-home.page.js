@@ -7,6 +7,12 @@ class AdminHomePage extends HomePage {
     return this.page.getByRole('link', { name: 'Sign in' })
   }
 
+  get viewObligationLink() {
+    return this.page.getByRole('link', {
+      name: 'View an indicative obligation'
+    })
+  }
+
   get signOutLink() {
     return this.page.getByRole('link', { name: 'Sign out' })
   }

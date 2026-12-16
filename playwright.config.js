@@ -1,6 +1,7 @@
 import { defineConfig } from '@playwright/test'
 
 import {
+  adminStack,
   browserName,
   frontendUrls,
   proxyConfig,
@@ -15,10 +16,11 @@ export default defineConfig({
   testMatch: '**/*.e2e.js',
   // API tests target a deployed CDP environment (DEV/TEST), so the GitHub
   // pipeline, which runs against the Compose stack, leaves them out. The admin
-  // panel is not in the Compose stack either.
+  // panel is in the stack only when it was started with the admin profile
+  // (ADMIN_STACK=true), so its specs run only then.
   testIgnore:
     runMode === 'github'
-      ? ['**/specs/api/**', '**/specs/ui/admin/**']
+      ? ['**/specs/api/**', ...(adminStack ? [] : ['**/specs/ui/admin/**'])]
       : undefined,
 
   fullyParallel: true,
@@ -60,6 +62,14 @@ export default defineConfig({
       ...(browserName === 'chromium' && {
         launchOptions: { args: ['--disable-http2'] }
       })
+    }),
+
+    // The Entra stub is addressed as entra-stub by the containers, so the
+    // browser has to find it at the same name.
+    ...(adminStack && {
+      launchOptions: {
+        args: ['--host-resolver-rules=MAP entra-stub 127.0.0.1']
+      }
     }),
 
     screenshot: 'only-on-failure',

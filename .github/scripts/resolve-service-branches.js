@@ -22,7 +22,8 @@ export const services = [
   'waste-batteries-obligations-fe',
   'waste-batteries-reg-backend',
   'waste-batteries-submit-backend',
-  'waste-batteries-obligations-be'
+  'waste-batteries-obligations-be',
+  'waste-batteries-admin-panel-fe'
 ]
 
 export const envName = (service, suffix) =>
