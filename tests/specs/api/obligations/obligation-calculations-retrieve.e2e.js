@@ -1,19 +1,17 @@
 import { test, expect } from '#fixtures/index.js'
 import { backendHeaders } from '#utils/env.js'
 import {
-  calculate,
-  calculated,
   calculationsUrl,
-  forYear,
   lineFor,
   objectId,
   previousYear,
   retrieve,
   seedPom,
+  waitForCalculation,
   year,
   yearBefore
 } from '#utils/obligation-calculations.js'
-import { toMillisecond } from '#utils/pom-submissions.js'
+import { patch, submissionFor, toMillisecond } from '#utils/pom-submissions.js'
 
 // GET /obligation-calculations?compliancePeriodYear=&schemeOrgId= returns every
 // stored version for a compliance year, current and historical, newest version
@@ -21,9 +19,11 @@ import { toMillisecond } from '#utils/pom-submissions.js'
 // optional. A year with nothing stored is an empty list, not an error. See
 // EB313-scenarios.md; the numbers in the test names are the scenarios there.
 //
-// The data is made by the calculate route (test only) from POM put into the
-// submit service first, one submission at a time. Every test uses its own
-// scheme. The years are relative to today because the service takes the
+// The data is made by the service itself: it calculates a few seconds after POM
+// is put into the submit service, so the tests wait for it. Each submission can
+// produce a version, so the tests wait for the figure they need, and check how
+// the versions relate to each other, not how many there are. Every test uses its
+// own scheme. The years are relative to today because the service takes the
 // current year from its own clock.
 //
 // Not covered here: the Entra token and the production routes (the service's
@@ -43,6 +43,18 @@ async function read(request, accessToken, scheme, onYear) {
   return body
 }
 
+// Waits until the current version has the given number of quarters of data for
+// the year, so every submission has been calculated.
+const withQuarters = (onYear, quarters) => (current) =>
+  lineFor(current, onYear)?.quartersOfData === quarters
+
+// Versions are newest first, each one numbered one more than the one below it.
+function expectNewestFirst(items) {
+  expect(versionsOf(items)).toEqual(
+    Array.from({ length: items.length }, (_, index) => items.length - index)
+  )
+}
+
 test.describe('GET /obligation-calculations: what comes back', () => {
   test(
     'Should return the figure, the year lines, the parameters, the trigger and the source ids (1-8)',
@@ -60,22 +72,26 @@ test.describe('GET /obligation-calculations: what comes back', () => {
           { year, quarter: 2, tonnes: 6 }
         ]
       )
-      const [written] = await calculated(request, accessToken, scheme, year)
+      await waitForCalculation(
+        request,
+        accessToken,
+        scheme,
+        year,
+        withQuarters(year, 2)
+      )
 
       const items = await read(request, accessToken, scheme, year)
 
-      // One current first version, and the same document the calculate wrote (5).
-      expect(items).toHaveLength(1)
+      // The newest version is the current one, and it is the one with all the POM.
       const [item] = items
-      expect(item).toEqual(written)
       expect(item).toMatchObject({
-        version: 1,
         isCurrent: true,
-        supersedesCalculationId: null,
         updatedAtUtc: null,
         schemeOrgId: scheme,
         compliancePeriodYear: year
       })
+      expect(items.filter((each) => each.isCurrent)).toHaveLength(1)
+      expectNewestFirst(items)
       expect(item.calculatedAtUtc).toBeTruthy()
 
       // Per-year sums: 30, 40, and 16 over 2 quarters annualised to 32 (2).
@@ -96,18 +112,15 @@ test.describe('GET /obligation-calculations: what comes back', () => {
         isAnnualisedEstimate: true
       })
 
-      // Parameters (3) and trigger (4).
+      // Parameters (3) and trigger (4): made by the service, not by hand.
       expect(item.parameters).toEqual({
         target: { type: 'percentage', value: '45.00' },
         windowYearsInConfig: 3,
         windowYearsForCalc: 3,
         denominatorRule: 'yearsWithData'
       })
-      expect(item.trigger).toMatchObject({
-        type: 'manual',
-        reason: `POM submission for scheme ${scheme} in ${year}`
-      })
-      expect(item.trigger.actor).toBeTruthy()
+      expect(item.trigger).toBeTruthy()
+      expect(item.trigger.type).not.toBe('manual')
 
       // Figures are text with exactly 3 decimals (6).
       expect(item.obligationTonnes).toMatch(threeDecimals)
@@ -135,7 +148,7 @@ test.describe('GET /obligation-calculations: what comes back', () => {
       await seedPom(request, accessToken, scheme, [
         { year, quarter: 1, tonnes: 0 }
       ])
-      await calculated(request, accessToken, scheme, year)
+      await waitForCalculation(request, accessToken, scheme, year)
 
       const [item] = await read(request, accessToken, scheme, year)
 
@@ -158,41 +171,56 @@ test.describe('GET /obligation-calculations: history', () => {
       await seedPom(request, accessToken, scheme, [
         { year, quarter: 1, tonnes: 10 }
       ])
-      await calculated(request, accessToken, scheme, year)
+      await waitForCalculation(
+        request,
+        accessToken,
+        scheme,
+        year,
+        withQuarters(year, 1)
+      )
       // Q2 changes the figure: 16 over 2 quarters is 32, and 45% of that is 14.4.
       await seedPom(request, accessToken, scheme, [
         { year, quarter: 2, tonnes: 6 }
       ])
-      await calculated(request, accessToken, scheme, year)
-      await calculated(request, accessToken, scheme, year)
+      await waitForCalculation(
+        request,
+        accessToken,
+        scheme,
+        year,
+        withQuarters(year, 2)
+      )
 
       const items = await read(request, accessToken, scheme, year)
 
       // Newest first, and only the newest is current (11, 18).
-      expect(versionsOf(items)).toEqual([3, 2, 1])
-      expect(items.map((item) => item.isCurrent)).toEqual([true, false, false])
+      expect(items.length).toBeGreaterThanOrEqual(2)
+      expectNewestFirst(items)
+      expect(items.map((item) => item.isCurrent)).toEqual([
+        true,
+        ...items.slice(1).map(() => false)
+      ])
 
       // Each version points at the one below it, and the one below was updated
       // when it was replaced (9).
-      expect(items[0].supersedesCalculationId).toBe(items[1].id)
-      expect(items[1].supersedesCalculationId).toBe(items[2].id)
-      expect(items[2].supersedesCalculationId).toBeNull()
+      for (const [index, item] of items.slice(0, -1).entries()) {
+        const below = items[index + 1]
+        expect(item.supersedesCalculationId).toBe(below.id)
+        expect(toMillisecond(below.updatedAtUtc)).toBe(
+          toMillisecond(item.calculatedAtUtc)
+        )
+      }
+      expect(items.at(-1).supersedesCalculationId).toBeNull()
       expect(items[0].updatedAtUtc).toBeNull()
-      expect(toMillisecond(items[1].updatedAtUtc)).toBe(
-        toMillisecond(items[0].calculatedAtUtc)
-      )
-      expect(toMillisecond(items[2].updatedAtUtc)).toBe(
-        toMillisecond(items[1].calculatedAtUtc)
-      )
 
       // The first version keeps the figure and the line it had (10).
-      expect(items[2].obligationTonnes).toBe('18.000')
-      expect(lineFor(items[2], year)).toMatchObject({
+      const first = items.at(-1)
+      expect(first.obligationTonnes).toBe('18.000')
+      expect(lineFor(first, year)).toMatchObject({
         tonnes: '10.000',
         quartersOfData: 1
       })
-      expect(items[1].obligationTonnes).toBe('14.400')
-      expect(lineFor(items[1], year)).toMatchObject({
+      expect(items[0].obligationTonnes).toBe('14.400')
+      expect(lineFor(items[0], year)).toMatchObject({
         tonnes: '16.000',
         quartersOfData: 2
       })
@@ -204,7 +232,7 @@ test.describe('GET /obligation-calculations: history', () => {
         `schemeOrgId=${scheme}&compliancePeriodYear=${year}&returnCurrentOnly=true`
       )
       expect(response.status()).toBe(200)
-      expect(versionsOf(body)).toEqual([3, 2, 1])
+      expect(versionsOf(body)).toEqual(versionsOf(items))
     }
   )
 
@@ -212,82 +240,122 @@ test.describe('GET /obligation-calculations: history', () => {
     'Should return every version in one response, with no paging',
     { tag: ['@obligations', '@api'] },
     async ({ request, accessToken }) => {
-      test.setTimeout(3 * 60 * 1000)
+      test.setTimeout(5 * 60 * 1000)
       const scheme = objectId()
+      const member = objectId()
+      const amounts = Array.from({ length: 12 }, (_, index) => 10 + index)
+      // The same quarter amended again and again: each change is calculated.
       await seedPom(request, accessToken, scheme, [
-        { year, quarter: 1, tonnes: 10 }
+        { year, quarter: 1, tonnes: amounts[0], memberOrgId: member }
       ])
-      for (let run = 0; run < 12; run++) {
-        await calculated(request, accessToken, scheme, year)
+      for (const amount of amounts.slice(1)) {
+        const amended = await patch(
+          request,
+          accessToken,
+          submissionFor({
+            schemeOrgId: scheme,
+            memberOrgId: member,
+            year,
+            quarter: 'Quarter 1',
+            tonnage: [['Alkaline', amount.toFixed(3)]]
+          })
+        )
+        expect(amended.status(), 'amend').toBe(200)
+        await new Promise((resolve) => setTimeout(resolve, 300))
       }
+      const last = amounts.at(-1)
+      await waitForCalculation(
+        request,
+        accessToken,
+        scheme,
+        year,
+        (current) => lineFor(current, year).tonnes === `${last}.000`
+      )
 
       const items = await read(request, accessToken, scheme, year)
 
-      expect(versionsOf(items)).toEqual([12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1])
+      // More versions than a page would hold, all in one response.
+      expect(items.length).toBeGreaterThan(10)
+      expectNewestFirst(items)
       expect(items.filter((item) => item.isCurrent)).toHaveLength(1)
     }
   )
 
   test(
-    'Should give a later year its own history when an earlier year is calculated',
+    'Should give a later year its own history when an earlier year changes',
     { tag: ['@obligations', '@api'] },
     async ({ request, accessToken }) => {
       const scheme = objectId()
+      const member = objectId()
       await seedPom(request, accessToken, scheme, [
-        { year: previousYear, tonnes: 40 },
-        { year, quarter: 1, tonnes: 10 }
+        { year: previousYear, tonnes: 40, memberOrgId: member },
+        { year, quarter: 1, tonnes: 10, memberOrgId: member }
       ])
-      // Calculating last year also writes a version for this year.
-      await calculated(request, accessToken, scheme, previousYear)
+      await waitForCalculation(request, accessToken, scheme, year)
+      await waitForCalculation(request, accessToken, scheme, previousYear)
+      const before = await read(request, accessToken, scheme, year)
 
-      const first = await read(request, accessToken, scheme, year)
-      expect(versionsOf(first)).toEqual([1])
-      expect(first[0].trigger.reason).toBe(
-        `POM submission for scheme ${scheme} in ${previousYear}`
+      // Changing last year is calculated for last year and for this year.
+      const amended = await patch(
+        request,
+        accessToken,
+        submissionFor({
+          schemeOrgId: scheme,
+          memberOrgId: member,
+          year: previousYear,
+          quarter: 'Quarter 1',
+          tonnage: [['Alkaline', '20.000']]
+        })
       )
-
-      await calculated(request, accessToken, scheme, previousYear)
+      expect(amended.status(), 'amend').toBe(200)
+      await waitForCalculation(
+        request,
+        accessToken,
+        scheme,
+        year,
+        (_current, versions) => versions.length > before.length
+      )
+      await waitForCalculation(
+        request,
+        accessToken,
+        scheme,
+        previousYear,
+        (_current, versions) => versions.length >= 2
+      )
 
       // Each year reads back only its own versions.
       const current = await read(request, accessToken, scheme, year)
-      expect(versionsOf(current)).toEqual([2, 1])
-      expect(current.map((item) => item.compliancePeriodYear)).toEqual([
-        year,
-        year
-      ])
+      expectNewestFirst(current)
+      expect(current.map((item) => item.compliancePeriodYear)).toEqual(
+        current.map(() => year)
+      )
       const last = await read(request, accessToken, scheme, previousYear)
-      expect(versionsOf(last)).toEqual([2, 1])
-      expect(last.map((item) => item.compliancePeriodYear)).toEqual([
-        previousYear,
-        previousYear
-      ])
+      expectNewestFirst(last)
+      expect(last.length).toBeGreaterThanOrEqual(2)
+      expect(last.map((item) => item.compliancePeriodYear)).toEqual(
+        last.map(() => previousYear)
+      )
     }
   )
 
   test(
-    'Should not change anything when it reads, and only the calculate writes',
+    'Should not change anything when it reads',
     { tag: ['@obligations', '@api'] },
     async ({ request, accessToken }) => {
       const scheme = objectId()
       await seedPom(request, accessToken, scheme, [
         { year, quarter: 1, tonnes: 10 }
       ])
-      expect(await read(request, accessToken, scheme, year)).toEqual([])
+      await waitForCalculation(request, accessToken, scheme, year)
 
-      const [written] = await calculated(request, accessToken, scheme, year)
+      const first = await read(request, accessToken, scheme, year)
       const reads = [
         await read(request, accessToken, scheme, year),
         await read(request, accessToken, scheme, year),
         await read(request, accessToken, scheme, year)
       ]
-      for (const items of reads) expect(items).toEqual([written])
-
-      // Three reads did not use up a version.
-      const next = forYear(
-        await calculated(request, accessToken, scheme, year),
-        year
-      )
-      expect(next.version).toBe(2)
+      // Three reads did not store a version, so the list is the same each time.
+      for (const items of reads) expect(items).toEqual(first)
     }
   )
 })
@@ -298,19 +366,27 @@ test.describe('GET /obligation-calculations: filters', () => {
     { tag: ['@obligations', '@api'] },
     async ({ request, accessToken }) => {
       const [one, two] = [objectId(), objectId()]
+      // Two quarters for the first scheme, so it has more than one version.
       await seedPom(request, accessToken, one, [
-        { year, quarter: 1, tonnes: 10 }
+        { year, quarter: 1, tonnes: 10 },
+        { year, quarter: 2, tonnes: 10 }
       ])
       await seedPom(request, accessToken, two, [
         { year, quarter: 1, tonnes: 20 }
       ])
-      await calculated(request, accessToken, one, year)
-      await calculated(request, accessToken, one, year)
-      await calculated(request, accessToken, two, year)
+      await waitForCalculation(
+        request,
+        accessToken,
+        one,
+        year,
+        withQuarters(year, 2)
+      )
+      await waitForCalculation(request, accessToken, two, year)
 
       // One scheme: only that scheme (15).
       const onlyOne = await read(request, accessToken, one, year)
-      expect(versionsOf(onlyOne)).toEqual([2, 1])
+      expect(onlyOne.length).toBeGreaterThanOrEqual(2)
+      expectNewestFirst(onlyOne)
       expect(onlyOne.every((item) => item.schemeOrgId === one)).toBe(true)
 
       // Spaces around the id are trimmed (19).
@@ -333,8 +409,8 @@ test.describe('GET /obligation-calculations: filters', () => {
         )
         expect(body.filter((item) => item.schemeOrgId === one)).toEqual(onlyOne)
         expect(
-          versionsOf(body.filter((item) => item.schemeOrgId === two))
-        ).toEqual([1])
+          body.filter((item) => item.schemeOrgId === two).length
+        ).toBeGreaterThanOrEqual(1)
 
         // Schemes in ascending id order, the newest version first in each.
         const ordered = body.every((item, index) => {
@@ -381,20 +457,17 @@ test.describe('GET /obligation-calculations: nothing stored', () => {
       await seedPom(request, accessToken, scheme, [
         { year, quarter: 1, tonnes: 10 }
       ])
-      await calculated(request, accessToken, scheme, year)
+      await waitForCalculation(request, accessToken, scheme, year)
       expect(await read(request, accessToken, scheme, year + 1)).toEqual([])
       expect(await read(request, accessToken, scheme, previousYear)).toEqual([])
 
-      // A skipped calculation leaves nothing to read: only last year has POM (26).
+      // This year is not calculated until it has POM of its own: only last year
+      // has any (26). Wait for last year's calculation, then read this year.
       const skipped = objectId()
       await seedPom(request, accessToken, skipped, [
         { year: previousYear, tonnes: 40 }
       ])
-      const result = await calculate(request, accessToken, {
-        schemeOrgId: skipped,
-        compliancePeriodYear: year
-      })
-      expect(result.body).toEqual([])
+      await waitForCalculation(request, accessToken, skipped, previousYear)
       expect(await read(request, accessToken, skipped, year)).toEqual([])
     }
   )
