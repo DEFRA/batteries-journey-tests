@@ -658,23 +658,23 @@ test.describe('GET /pom-submissions: validation', () => {
     )
   }
 
+  // Scheme and member ids are plain text, so any text is a filter that matches
+  // nothing, not a bad request.
   for (const [name, value] of [
     ['schemeOrgId', 'bad'],
     ['schemeOrgId', '123'],
     ['memberOrgId', 'bad']
   ]) {
     test(
-      `Should return 400 for ${name}=${value}`,
+      `Should return an empty list for ${name}=${value}`,
       { tag: '@api' },
       async ({ request, accessToken }) => {
         const { response, body } = await list(request, accessToken, {
           [name]: value
         })
 
-        expect(response.status()).toBe(400)
-        expect(Object.values(body.errors).flat()).toContain(
-          `${name} must be an ObjectId.`
-        )
+        expect(response.status()).toBe(200)
+        expect(body).toMatchObject({ items: [], totalCount: 0 })
       }
     )
   }
@@ -716,7 +716,8 @@ test.describe('GET /pom-submissions: validation', () => {
     { tag: '@api' },
     async ({ request, accessToken }) => {
       const { response, body } = await list(request, accessToken, {
-        schemeOrgId: 'bad'
+        schemeOrgId: objectId(),
+        compliancePeriodYears: '99'
       })
 
       expect(response.status()).toBe(400)
@@ -725,7 +726,11 @@ test.describe('GET /pom-submissions: validation', () => {
       )
       expect(body).toMatchObject({
         status: 400,
-        errors: { SchemeOrgId: ['schemeOrgId must be an ObjectId.'] },
+        errors: {
+          'CompliancePeriodYears[0]': [
+            'compliancePeriodYears must be a calendar year.'
+          ]
+        },
         traceId: expect.any(String)
       })
     }
