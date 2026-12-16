@@ -523,13 +523,16 @@ test.describe('GET /obligation-calculations: bad requests', () => {
     async ({ request, accessToken }) => {
       // The service stores the scheme id as text, exactly as given, and no longer
       // checks its shape. An id of any shape is a filter that matches nothing.
+      // Each id gets a random ending, so a scheme with that exact id can never
+      // have been created by another test or an earlier run.
       const unknownSchemes = [
         'not-an-id',
         'abcdef0123456789abcdef0',
         'abcdef0123456789abcdef012',
-        'abcdef0123456789abcdefg1',
-        objectId().toUpperCase()
+        'abcdef0123456789abcdefg1'
       ]
+        .map((shape) => `${shape}-${objectId()}`)
+        .concat(objectId().toUpperCase())
       for (const unknown of unknownSchemes) {
         const { response, body } = await retrieve(request, accessToken, {
           schemeOrgId: unknown,
