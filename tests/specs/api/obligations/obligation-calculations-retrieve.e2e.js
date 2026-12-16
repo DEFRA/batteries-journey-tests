@@ -240,14 +240,25 @@ test.describe('GET /obligation-calculations: history', () => {
     'Should return every version in one response, with no paging',
     { tag: ['@obligations', '@api'] },
     async ({ request, accessToken }) => {
-      test.setTimeout(5 * 60 * 1000)
+      test.setTimeout(8 * 60 * 1000)
       const scheme = objectId()
       const member = objectId()
       const amounts = Array.from({ length: 12 }, (_, index) => 10 + index)
-      // The same quarter amended again and again: each change is calculated.
+      const tonnesAre = (amount) => (current) =>
+        lineFor(current, year).tonnes === amount.toFixed(3)
       await seedPom(request, accessToken, scheme, [
         { year, quarter: 1, tonnes: amounts[0], memberOrgId: member }
       ])
+      await waitForCalculation(
+        request,
+        accessToken,
+        scheme,
+        year,
+        tonnesAre(amounts[0])
+      )
+      // The same quarter amended again and again. Each amendment is calculated
+      // before the next is sent: amendments sent together can be merged by the
+      // service into one version, which would leave too few versions to test.
       for (const amount of amounts.slice(1)) {
         const amended = await patch(
           request,
@@ -261,16 +272,14 @@ test.describe('GET /obligation-calculations: history', () => {
           })
         )
         expect(amended.status(), 'amend').toBe(200)
-        await new Promise((resolve) => setTimeout(resolve, 300))
+        await waitForCalculation(
+          request,
+          accessToken,
+          scheme,
+          year,
+          tonnesAre(amount)
+        )
       }
-      const last = amounts.at(-1)
-      await waitForCalculation(
-        request,
-        accessToken,
-        scheme,
-        year,
-        (current) => lineFor(current, year).tonnes === `${last}.000`
-      )
 
       const items = await read(request, accessToken, scheme, year)
 
