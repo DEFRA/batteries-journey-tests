@@ -114,6 +114,24 @@ test.describe('POST /pom-submissions', () => {
   )
 
   test(
+    'Should accept a scheme id and a member id that are plain text',
+    { tag: '@api' },
+    async ({ request, accessToken }) => {
+      // Scheme and member ids are stored as text, so they need no ObjectId shape.
+      const { response } = await postSubmission(
+        request,
+        accessToken,
+        validSubmission({
+          schemeOrgId: `text-scheme-${objectId()}`,
+          memberOrgId: `text-member-${objectId()}`
+        })
+      )
+
+      expect(response.status()).toBe(201)
+    }
+  )
+
+  test(
     'Should return every validation error at once',
     { tag: '@api' },
     async ({ request, accessToken }) => {
@@ -121,8 +139,6 @@ test.describe('POST /pom-submissions', () => {
         request,
         accessToken,
         validSubmission({
-          schemeOrgId: 'not-an-id',
-          memberOrgId: 'not-an-id',
           memberName: '',
           memberBprn: `BPRN-XX-${currentYear}-1`,
           schemeMembershipRef: '',
@@ -138,8 +154,6 @@ test.describe('POST /pom-submissions', () => {
       expect(response.status()).toBe(400)
       const { errors } = JSON.parse(responseText)
       expect(errors).toEqual({
-        SchemeOrgId: ['schemeOrgId must be an ObjectId.'],
-        MemberOrgId: ['memberOrgId must be an ObjectId.'],
         MemberName: ["'Member Name' must not be empty."],
         MemberBprn: [
           'memberBprn must match BPRN-{EA|NRW|SEPA|NIEA}-{year}-{6 digits}.'

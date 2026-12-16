@@ -509,12 +509,22 @@ test.describe('POST /pom-submissions/upsert-batch: amending', () => {
 })
 
 test.describe('POST /pom-submissions/upsert-batch: validation', () => {
+  test(
+    'Should accept a scheme id and a member id that are plain text',
+    { tag: ['@batch', '@api'] },
+    async ({ request, accessToken }) => {
+      const results = await upserted(request, accessToken, [
+        itemFor(`text-scheme-${objectId()}`, `text-member-${objectId()}`)
+      ])
+
+      expect(results.map((result) => result.action)).toEqual(['Created'])
+    }
+  )
+
   // Each invalid item is also sent to create. The batch must report the same
   // errors, with the item position in front of each field.
   const invalidItems = {
     'an empty member name': { memberName: '' },
-    'a scheme id that is not an ObjectId': { schemeOrgId: 'not-an-id' },
-    'a member id that is not an ObjectId': { memberOrgId: 'not-an-id' },
     'a BPRN in the wrong format': { memberBprn: `BPRN-XX-${currentYear}-1` },
     'a BPRN year that differs from the compliance year': {
       memberBprn: `BPRN-EA-${currentYear - 1}-000001`
