@@ -5,6 +5,7 @@ import { EntraLoginPage } from '#pages/entra-login.page.js'
 import { HomePage } from '#pages/home.page.js'
 import { ObligationDetailPage } from '#pages/obligation-detail.page.js'
 import { ObligationsPage } from '#pages/obligations.page.js'
+import { PomImportPage } from '#pages/pom-import.page.js'
 import { getAccessToken } from '#utils/defra-id.js'
 import { frontendUrls } from '#utils/env.js'
 
@@ -30,6 +31,9 @@ const test = base.extend({
   },
   obligationDetailPage: async ({ page }, use) => {
     await use(new ObligationDetailPage(page, frontendUrls.admin))
+  },
+  pomImportPage: async ({ page }, use) => {
+    await use(new PomImportPage(page, frontendUrls.admin))
   },
   entraLoginPage: async ({ page }, use) => {
     await use(new EntraLoginPage(page))
