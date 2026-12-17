@@ -83,10 +83,22 @@ services:
       FLOCI_DEFAULT_REGION: eu-west-2
       # Init scripts run inside this container, so the aws CLI talks to itself.
       AWS_ENDPOINT_URL: http://localhost:4566
+      # Each start.d script is killed at 30s by default. The AWS CLI calls in
+      # those scripts take longer than that on this image, and a timed-out
+      # hook shuts floci down (exit 0).
+      FLOCI_INIT_HOOKS_TIMEOUT_SECONDS: '180'
     volumes:
       - ./docker/scripts/floci:/etc/floci/init/start.d:ro
     ports:
       - '4566:4566'
+    healthcheck:
+      # The image check only hits /_floci/health, which is up before start.d
+      # finishes. 99-mark-ready.sh creates this file after the last seed script.
+      test: ['CMD-SHELL', 'test -f /tmp/floci-init-ready']
+      interval: 5s
+      timeout: 5s
+      retries: 40
+      start_period: 30s
 
   ################################################################################
   # Defra ID stub. Frontends and backends reach it container-to-container by
